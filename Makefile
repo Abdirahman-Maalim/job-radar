@@ -1,0 +1,66 @@
+-include .env
+export
+
+# Pinned security tool versions: upgrade on purpose, not by accident
+GOVULNCHECK_VERSION := v1.10.0
+STATICCHECK_VERSION := v0.8.2
+GOSEC_VERSION       := v2.30.0
+
+.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset tools sec vuln lint secrets
+
+run:
+	go run ./cmd/api
+
+test:
+	go test ./... -race -count=1
+
+build:
+	CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
+
+fmt:
+	gofmt -w .
+
+vet:
+	go vet ./...
+
+db-net:
+	@docker network inspect jobradar-net >/dev/null 2>&1 || docker network create jobradar-net
+
+db-up: db-net
+	@test -n "$(POSTGRES_PASSWORD)" || (echo "POSTGRES_PASSWORD is not set (create .env from .env.example)"; exit 1)
+	docker run -d --name jobradar-db --network jobradar-net --restart unless-stopped \
+		-e POSTGRES_USER=jobradar -e POSTGRES_DB=jobradar -e POSTGRES_PASSWORD \
+		-p 127.0.0.1:5432:5432 -v jobradar-pgdata:/var/lib/postgresql/data \
+		--health-cmd "pg_isready -U jobradar -d jobradar" --health-interval 5s --health-timeout 3s --health-retries 10 \
+		postgres:17
+
+db-down:
+	docker rm -f jobradar-db
+
+db-logs:
+	docker logs -f jobradar-db
+
+db-reset:
+	@test "$(APP_ENV)" = "development" || (echo "db-reset is only allowed when APP_ENV=development"; exit 1)
+	@printf "This permanently deletes ALL local database data. Type 'yes' to continue: "; \
+		read ans; [ "$$ans" = "yes" ] || (echo "Cancelled."; exit 1)
+	docker rm -f jobradar-db
+	docker volume rm jobradar-pgdata
+
+tools:
+	go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+	go install honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION)
+	go install github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION)
+
+sec: vuln lint secrets
+
+vuln:
+	govulncheck ./...
+
+lint:
+	go vet ./...
+	staticcheck ./...
+	gosec -quiet ./...
+
+secrets:
+	docker run --rm -v "$(CURDIR):/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f detect --source /repo --no-banner
