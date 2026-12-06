@@ -1,0 +1,147 @@
+package sources
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func testClient() *Client {
+	c := NewClient()
+	c.Backoff = time.Millisecond
+	return c
+}
+
+func TestGetJSONRetriesServerErrors(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) < 3 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	var got struct {
+		OK bool `json:"ok"`
+	}
+	if err := testClient().GetJSON(context.Background(), srv.URL, &got); err != nil || !got.OK {
+		t.Fatalf("err=%v ok=%v", err, got.OK)
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("calls = %d, want 3", calls.Load())
+	}
+}
+
+func TestGetJSONDoesNotRetryNotFound(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		http.NotFound(w, nil)
+	}))
+	defer srv.Close()
+
+	var v any
+	if err := testClient().GetJSON(context.Background(), srv.URL, &v); err == nil {
+		t.Fatal("expected an error")
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("calls = %d, want 1", calls.Load())
+	}
+}
+
+func TestGetJSONRejectsHugeBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":"` + strings.Repeat("x", 1000) + `"}`))
+	}))
+	defer srv.Close()
+
+	c := testClient()
+	c.MaxBody = 100
+	var v any
+	if err := c.GetJSON(context.Background(), srv.URL, &v); err == nil {
+		t.Fatal("expected an error for a body over MaxBody")
+	}
+}
+
+func TestGreenhouseFetch(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/boards/acme/jobs" || r.URL.Query().Get("content") != "true" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"jobs":[{"id":42,"title":"Somali Interpreter",
+			"absolute_url":"https://boards.greenhouse.io/acme/jobs/42",
+			"updated_at":"2026-12-01T10:00:00-05:00",
+			"content":"&lt;p&gt;Remote &amp;amp; flexible&lt;/p&gt;&lt;script&gt;x()&lt;/script&gt;",
+			"location":{"name":"Remote - US"}}]}`))
+	}))
+	defer srv.Close()
+
+	got, err := Greenhouse{Client: testClient(), BaseURL: srv.URL}.Fetch(context.Background(), "Acme", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d jobs, want 1", len(got))
+	}
+	j := got[0]
+	if j.ExternalID != "42" || j.Title != "Somali Interpreter" || j.Location != "Remote - US" || j.CompanyName != "Acme" {
+		t.Fatalf("unexpected job: %+v", j)
+	}
+	if j.Description != "Remote & flexible" {
+		t.Fatalf("description = %q", j.Description)
+	}
+	if j.PostedAt == nil {
+		t.Fatal("PostedAt should be set")
+	}
+}
+
+func TestLeverFetch(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v0/postings/acme" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":"abc-123","text":"Swahili Translator",
+			"hostedUrl":"https://jobs.lever.co/acme/abc-123","createdAt":1764583200000,
+			"workplaceType":"remote","descriptionPlain":"Translate documents.","additionalPlain":"Freelance.",
+			"categories":{"location":"Nairobi","allLocations":["Nairobi","Remote"]}}]`))
+	}))
+	defer srv.Close()
+
+	got, err := Lever{Client: testClient(), BaseURL: srv.URL}.Fetch(context.Background(), "Acme", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d jobs, want 1", len(got))
+	}
+	j := got[0]
+	if j.Location != "Nairobi, Remote" || j.WorkMode != "remote" || j.Description != "Translate documents. Freelance." {
+		t.Fatalf("unexpected job: %+v", j)
+	}
+}
+
+func TestBadSlugsNeverReachTheNetwork(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls.Add(1) }))
+	defer srv.Close()
+
+	for _, slug := range []string{"", "..", "a/b", "../admin", "acme?x=1", "user@evil.com", "a b"} {
+		if _, err := (Greenhouse{Client: testClient(), BaseURL: srv.URL}).Fetch(context.Background(), "X", slug); err == nil {
+			t.Fatalf("greenhouse accepted slug %q", slug)
+		}
+		if _, err := (Lever{Client: testClient(), BaseURL: srv.URL}).Fetch(context.Background(), "X", slug); err == nil {
+			t.Fatalf("lever accepted slug %q", slug)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("bad slugs caused %d requests", calls.Load())
+	}
+}

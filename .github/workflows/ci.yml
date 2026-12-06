@@ -99,6 +99,7 @@ jobs:
           PGUSER: jobradar
           PGPASSWORD: ci-throwaway-owner
           APP_DB_PASSWORD: ci-throwaway-app
+          SCANNER_DB_PASSWORD: ci-throwaway-scanner
         run: psql -v ON_ERROR_STOP=1 -q -f db/roles.sql
 
       - name: The app role can read rows but cannot change the schema
@@ -114,3 +115,16 @@ jobs:
             echo "FAIL: jobradar_app was able to create a table"; exit 1
           fi
           echo "OK: jobradar_app cannot drop or create tables"
+        
+      - name: The scanner role cannot read user data
+        env:
+          PGUSER: jobradar_scanner
+          PGPASSWORD: ci-throwaway-scanner
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM jobs;'
+          for t in users user_preferences user_language_pairs email_tokens job_matches; do
+            if psql -v ON_ERROR_STOP=1 -c "SELECT 1 FROM $t LIMIT 1;" 2>/dev/null; then
+              echo "FAIL: jobradar_scanner can read $t"; exit 1
+            fi
+          done
+          echo "OK: jobradar_scanner cannot read any user data"

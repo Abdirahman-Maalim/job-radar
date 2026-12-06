@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Abdirahman-Maalim/job-radar/internal/config"
+	"github.com/Abdirahman-Maalim/job-radar/internal/db"
+	"github.com/Abdirahman-Maalim/job-radar/internal/scanner"
+	"github.com/Abdirahman-Maalim/job-radar/internal/sources"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("fatal", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	once := flag.Bool("once", false, "scan one time and exit")
+	flag.Parse()
+
+	env := os.Getenv("APP_ENV")
+	if env == "" {
+		env = "development"
+	}
+	dbURL := os.Getenv("SCANNER_DATABASE_URL")
+	if dbURL == "" {
+		return errors.New("SCANNER_DATABASE_URL is required")
+	}
+	if err := config.CheckTLS(env, dbURL); err != nil {
+		return err
+	}
+	interval := time.Hour
+	if v := os.Getenv("SCAN_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 5*time.Minute {
+			return errors.New("SCAN_INTERVAL must be a duration of at least 5m, such as 1h")
+		}
+		interval = d
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := db.Open(ctx, dbURL, "job-radar-scanner")
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	client := sources.NewClient()
+	s := &scanner.Scanner{
+		Store: scanner.NewStore(pool),
+		Sources: map[string]sources.Source{
+			"greenhouse": sources.Greenhouse{Client: client},
+			"lever":      sources.Lever{Client: client},
+		},
+		Logger: logger,
+	}
+
+	for {
+		s.RunOnce(ctx)
+		if *once {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			logger.Info("shutting down")
+			return nil
+		case <-time.After(interval):
+		}
+	}
+}
