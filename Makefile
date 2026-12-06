@@ -6,7 +6,22 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset tools sec vuln lint secrets
+.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-setup db-psql tools sec vuln lint secrets
+
+db-migrate:
+	go run ./cmd/migrate up
+
+db-status:
+	go run ./cmd/migrate status
+
+db-roles:
+	@test -n "$(APP_DB_PASSWORD)" || (echo "APP_DB_PASSWORD is not set in .env"; exit 1)
+	docker exec -i -e APP_DB_PASSWORD jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/roles.sql
+
+db-setup: db-migrate db-roles
+
+db-psql:
+	docker exec -it jobradar-db psql -U jobradar -d jobradar
 
 run:
 	go run ./cmd/api
@@ -28,11 +43,15 @@ db-net:
 
 db-up: db-net
 	@test -n "$(POSTGRES_PASSWORD)" || (echo "POSTGRES_PASSWORD is not set (create .env from .env.example)"; exit 1)
-	docker run -d --name jobradar-db --network jobradar-net --restart unless-stopped \
-		-e POSTGRES_USER=jobradar -e POSTGRES_DB=jobradar -e POSTGRES_PASSWORD \
-		-p 127.0.0.1:5432:5432 -v jobradar-pgdata:/var/lib/postgresql/data \
-		--health-cmd "pg_isready -U jobradar -d jobradar" --health-interval 5s --health-timeout 3s --health-retries 10 \
-		postgres:17
+	@if docker container inspect jobradar-db >/dev/null 2>&1; then \
+		docker start jobradar-db >/dev/null && echo "jobradar-db already exists: started"; \
+	else \
+		docker run -d --name jobradar-db --network jobradar-net --restart unless-stopped \
+			-e POSTGRES_USER=jobradar -e POSTGRES_DB=jobradar -e POSTGRES_PASSWORD \
+			-p 127.0.0.1:5432:5432 -v jobradar-pgdata:/var/lib/postgresql/data \
+			--health-cmd "pg_isready -U jobradar -d jobradar" --health-interval 5s --health-timeout 3s --health-retries 10 \
+			postgres:17; \
+	fi
 
 db-down:
 	docker rm -f jobradar-db
