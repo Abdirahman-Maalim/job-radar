@@ -27,3 +27,22 @@ ALTER DEFAULT PRIVILEGES FOR ROLE jobradar IN SCHEMA public
 SELECT 'REVOKE ALL ON TABLE public.goose_db_version FROM jobradar_app'
 WHERE to_regclass('public.goose_db_version') IS NOT NULL
 \gexec
+-- ---------------------------------------------------------------------------
+-- Scanner role: it handles untrusted internet content, so it gets only what
+-- scanning needs. No access to users, preferences, tokens or matches.
+-- These grants name tables, so run this file after migrations (make db-setup does).
+\getenv scanner_password SCANNER_DB_PASSWORD
+
+SELECT format('CREATE ROLE jobradar_scanner LOGIN PASSWORD %L', :'scanner_password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jobradar_scanner')
+\gexec
+
+ALTER ROLE jobradar_scanner WITH LOGIN PASSWORD :'scanner_password'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+    CONNECTION LIMIT 10;
+ALTER ROLE jobradar_scanner SET statement_timeout = '30s';
+
+GRANT CONNECT ON DATABASE jobradar TO jobradar_scanner;
+GRANT USAGE ON SCHEMA public TO jobradar_scanner;
+GRANT SELECT ON companies TO jobradar_scanner;
+GRANT SELECT, INSERT, UPDATE ON jobs TO jobradar_scanner;

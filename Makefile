@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-setup db-psql mail-up mail-down tools sec vuln lint secrets
+.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-seed scan db-setup db-psql mail-up mail-down tools sec vuln lint secrets
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -16,8 +16,15 @@ db-status:
 
 db-roles:
 	@test -n "$(APP_DB_PASSWORD)" || (echo "APP_DB_PASSWORD is not set in .env"; exit 1)
-	docker exec -i -e APP_DB_PASSWORD jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/roles.sql
+	@test -n "$(SCANNER_DB_PASSWORD)" || (echo "SCANNER_DB_PASSWORD is not set in .env"; exit 1)
+	docker exec -i -e APP_DB_PASSWORD -e SCANNER_DB_PASSWORD jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/roles.sql
 
+db-seed:
+	docker exec -i jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/seed/companies.sql
+
+scan:
+	go run ./cmd/scanner -once
+	
 db-setup: db-migrate db-roles
 
 db-psql:
