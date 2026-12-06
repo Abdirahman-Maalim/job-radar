@@ -15,6 +15,8 @@ import (
 	"github.com/Abdirahman-Maalim/job-radar/internal/config"
 	"github.com/Abdirahman-Maalim/job-radar/internal/db"
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
+	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
+	"github.com/Abdirahman-Maalim/job-radar/internal/signup"
 )
 
 func main() {
@@ -43,6 +45,26 @@ func run(logger *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", readyz(pool, logger))
+
+	signupLimiter := httpx.NewRateLimiter(2*time.Minute, 3) // 3 quick tries, then 1 per 2 minutes per IP
+	confirmLimiter := httpx.NewRateLimiter(10*time.Second, 10)
+	go signupLimiter.Cleanup(ctx, 15*time.Minute)
+	go confirmLimiter.Cleanup(ctx, 15*time.Minute)
+
+	signupHandler := &signup.Handler{
+		Store: signup.NewStore(pool),
+		Mailer: mail.SMTP{
+			Addr:       cfg.SMTPAddr,
+			From:       cfg.MailFrom,
+			Username:   cfg.SMTPUsername,
+			Password:   cfg.SMTPPassword,
+			RequireTLS: cfg.Env != "development",
+		},
+		BaseURL: cfg.PublicBaseURL,
+		Logger:  logger,
+	}
+	mux.Handle("POST /api/signup", signupLimiter.Middleware(http.HandlerFunc(signupHandler.Signup)))
+	mux.Handle("POST /api/confirm", confirmLimiter.Middleware(http.HandlerFunc(signupHandler.Confirm)))
 
 	handler := httpx.Chain(mux,
 		httpx.RequestID,

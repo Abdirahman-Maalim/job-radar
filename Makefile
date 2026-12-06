@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-setup db-psql tools sec vuln lint secrets
+.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-setup db-psql mail-up mail-down tools sec vuln lint secrets
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -65,6 +65,17 @@ db-reset:
 		read ans; [ "$$ans" = "yes" ] || (echo "Cancelled."; exit 1)
 	docker rm -f jobradar-db
 	docker volume rm jobradar-pgdata
+
+mail-up: db-net
+	@if docker container inspect jobradar-mail >/dev/null 2>&1; then \
+		docker start jobradar-mail >/dev/null && echo "jobradar-mail already exists: started"; \
+	else \
+		docker run -d --name jobradar-mail --network jobradar-net --restart unless-stopped \
+			-p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:latest; \
+	fi
+
+mail-down:
+	docker rm -f jobradar-mail
 
 tools:
 	go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)

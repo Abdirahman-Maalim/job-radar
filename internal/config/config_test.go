@@ -54,3 +54,22 @@ func TestCheckTLSNeverLeaksPassword(t *testing.T) {
 		t.Fatalf("error must exist and must not contain the password, got: %v", err)
 	}
 }
+func TestProductionRequiresHTTPSBaseURL(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://u:p@h/db?sslmode=require")
+	t.Setenv("SMTP_ADDR", "smtp.example.com:587")
+	t.Setenv("MAIL_FROM", "no-reply@example.com")
+
+	t.Setenv("PUBLIC_BASE_URL", "http://example.com")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected error for http base URL in production")
+	}
+	t.Setenv("PUBLIC_BASE_URL", "https://example.com/")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if c.PublicBaseURL != "https://example.com" {
+		t.Fatalf("trailing slash not trimmed: %q", c.PublicBaseURL)
+	}
+}
