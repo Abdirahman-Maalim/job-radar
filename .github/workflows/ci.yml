@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: the workflow token can only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, outdated run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test and security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0             # gitleaks scans the full history, not just the latest commit
+          persist-credentials: false # don't leave the token on disk for later steps
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Add Go tools to PATH
+        run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Install pinned security tools
+        run: make tools
+
+      - name: Unit tests
+        run: make test
+
+      - name: Security checks
+        run: make sec
+
+  migrations:
+    name: Migrations and least privilege
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: jobradar
+          POSTGRES_DB: jobradar
+          POSTGRES_PASSWORD: ci-throwaway-owner # throwaway: this database is destroyed after the job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jobradar -d jobradar"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      APP_ENV: development
+      MIGRATION_DATABASE_URL: postgres://jobradar:ci-throwaway-owner@localhost:5432/jobradar?sslmode=disable
+      PGHOST: localhost
+      PGDATABASE: jobradar
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build the migrate tool
+        run: go build -o /tmp/migrate ./cmd/migrate
+
+      - name: Apply all migrations
+        run: /tmp/migrate up
+
+      - name: Roll back every migration, then apply them again
+        run: |
+          for f in db/migrations/*.sql; do /tmp/migrate down; done
+          /tmp/migrate up
+          /tmp/migrate status
+
+      - name: Create the least-privilege app role
+        env:
+          PGUSER: jobradar
+          PGPASSWORD: ci-throwaway-owner
+          APP_DB_PASSWORD: ci-throwaway-app
+        run: psql -v ON_ERROR_STOP=1 -q -f db/roles.sql
+
+      - name: The app role can read rows but cannot change the schema
+        env:
+          PGUSER: jobradar_app
+          PGPASSWORD: ci-throwaway-app
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM users;'
+          if psql -v ON_ERROR_STOP=1 -c 'DROP TABLE users;' 2>/dev/null; then
+            echo "FAIL: jobradar_app was able to drop a table"; exit 1
+          fi
+          if psql -v ON_ERROR_STOP=1 -c 'CREATE TABLE hacked (id int);' 2>/dev/null; then
+            echo "FAIL: jobradar_app was able to create a table"; exit 1
+          fi
+          echo "OK: jobradar_app cannot drop or create tables"
