@@ -8,27 +8,29 @@ import (
 )
 
 type Config struct {
-	Env           string
-	Port          string
-	DatabaseURL   string
-	PublicBaseURL string
-	SMTPAddr      string
-	SMTPUsername  string
-	SMTPPassword  string
-	MailFrom      string
+	Env                string
+	Port               string
+	DatabaseURL        string
+	PublicBaseURL      string
+	SMTPAddr           string
+	SMTPUsername       string
+	SMTPPassword       string
+	MailFrom           string
+	TrustedProxyHeader string
 }
 
 func Load() (Config, error) {
 	env := getenv("APP_ENV", "development")
 	c := Config{
-		Env:           env,
-		Port:          getenv("PORT", "8080"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		PublicBaseURL: os.Getenv("PUBLIC_BASE_URL"),
-		SMTPAddr:      os.Getenv("SMTP_ADDR"),
-		SMTPUsername:  os.Getenv("SMTP_USERNAME"),
-		SMTPPassword:  os.Getenv("SMTP_PASSWORD"),
-		MailFrom:      os.Getenv("MAIL_FROM"),
+		Env:                env,
+		Port:               getenv("PORT", "8080"),
+		DatabaseURL:        os.Getenv("DATABASE_URL"),
+		PublicBaseURL:      os.Getenv("PUBLIC_BASE_URL"),
+		SMTPAddr:           os.Getenv("SMTP_ADDR"),
+		SMTPUsername:       os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:       os.Getenv("SMTP_PASSWORD"),
+		MailFrom:           os.Getenv("MAIL_FROM"),
+		TrustedProxyHeader: os.Getenv("TRUSTED_PROXY_HEADER"),
 	}
 	// Convenient defaults exist only in development; production must be configured explicitly.
 	if env == "development" {
@@ -49,6 +51,11 @@ func Load() (Config, error) {
 	if env != "development" && !strings.HasPrefix(c.PublicBaseURL, "https://") {
 		return c, errors.New("PUBLIC_BASE_URL must use https outside development")
 	}
+	switch c.TrustedProxyHeader {
+	case "", "CF-Connecting-IP":
+	default:
+		return c, errors.New("TRUSTED_PROXY_HEADER must be empty or CF-Connecting-IP")
+	}
 	c.PublicBaseURL = strings.TrimRight(c.PublicBaseURL, "/")
 	return c, nil
 }
@@ -63,11 +70,13 @@ func CheckTLS(env, databaseURL string) error {
 	if err != nil {
 		return errors.New("database URL is not a valid URL")
 	}
-	switch u.Query().Get("sslmode") {
-	case "require", "verify-ca", "verify-full":
+
+	// verify-full checks the server's certificate AND hostname; "require" only encrypts,
+	// so an attacker in the middle could still present their own certificate.
+	if u.Query().Get("sslmode") == "verify-full" {
 		return nil
 	}
-	return errors.New("database URL must use sslmode=require, verify-ca or verify-full outside development")
+	return errors.New("database URL must use sslmode=verify-full outside development")
 }
 
 func getenv(key, fallback string) string {

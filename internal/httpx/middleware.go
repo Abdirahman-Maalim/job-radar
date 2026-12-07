@@ -60,9 +60,13 @@ type statusRecorder struct {
 }
 
 func (s *statusRecorder) WriteHeader(code int) {
+
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
 }
+
+// Unwrap lets http.ResponseController reach the real writer (needed for flushing/streaming).
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // RequestLog logs each request. It logs the path only, never the query
 // string, because query strings can carry tokens (magic links, unsubscribe).

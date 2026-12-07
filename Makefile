@@ -57,7 +57,7 @@ db-up: db-net
 			-e POSTGRES_USER=jobradar -e POSTGRES_DB=jobradar -e POSTGRES_PASSWORD \
 			-p 127.0.0.1:5432:5432 -v jobradar-pgdata:/var/lib/postgresql/data \
 			--health-cmd "pg_isready -U jobradar -d jobradar" --health-interval 5s --health-timeout 3s --health-retries 10 \
-			postgres:17; \
+			postgres:17.12; \
 	fi
 
 db-down:
@@ -78,7 +78,7 @@ mail-up: db-net
 		docker start jobradar-mail >/dev/null && echo "jobradar-mail already exists: started"; \
 	else \
 		docker run -d --name jobradar-mail --network jobradar-net --restart unless-stopped \
-			-p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:latest; \
+			-p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d; \
 	fi
 
 mail-down:
