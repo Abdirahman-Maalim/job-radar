@@ -128,7 +128,7 @@ jobs:
             fi
           done
           echo "OK: jobradar_scanner cannot read any user data"
-        - name: Matcher creates exactly the right matches, once
+      - name: Matcher creates exactly the right matches, once
         env:
           MATCHER_DATABASE_URL: postgres://jobradar_matcher:ci-throwaway-matcher@localhost:5432/jobradar?sslmode=disable
         run: |
