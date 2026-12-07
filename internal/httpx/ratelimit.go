@@ -2,8 +2,9 @@ package httpx
 
 import (
 	"context"
-	"net"
 	"net/http"
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,7 +16,7 @@ type visitor struct {
 	lastSeen time.Time
 }
 
-// RateLimiter allows `burst` requests per client IP, refilling one every `every`.
+// RateLimiter allows `burst` requests per client, refilling one every `every`.
 type RateLimiter struct {
 	mu       sync.Mutex
 	visitors map[string]*visitor
@@ -70,7 +71,7 @@ func (l *RateLimiter) Cleanup(ctx context.Context, idle time.Duration) {
 
 func (l *RateLimiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !l.allow(clientIP(r)) {
+		if !l.allow(clientKey(r)) {
 			w.Header().Set("Retry-After", "60")
 			WriteJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many requests, try again later"})
 			return
@@ -79,12 +80,41 @@ func (l *RateLimiter) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP uses the TCP peer address. Headers like X-Forwarded-For are ignored on purpose:
-// clients can forge them. Behind Cloudflare we'll trust only Cloudflare's header.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+// clientKey identifies a client for rate limiting: its IPv4 address, or its IPv6 /64
+// network. One IPv6 user usually controls a whole /64 and could otherwise rotate
+// addresses to dodge the limit.
+func clientKey(r *http.Request) string {
+	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	ip := ap.Addr().Unmap()
+	if ip.Is6() {
+		p, _ := ip.Prefix(64)
+		return p.String()
+	}
+	return ip.String()
+}
+
+// RealIP replaces r.RemoteAddr with the client address from header (e.g. CF-Connecting-IP),
+// but only when the request comes straight from a loopback or private address — our own
+// proxy, such as cloudflared. From anywhere else the header is ignored: clients can forge it.
+// An empty header name disables this entirely.
+func RealIP(header string) Middleware {
+	return func(next http.Handler) http.Handler {
+		if header == "" {
+			return next
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if peer, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+				p := peer.Addr().Unmap()
+				if p.IsLoopback() || p.IsPrivate() {
+					if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get(header))); err == nil {
+						r.RemoteAddr = netip.AddrPortFrom(ip, 0).String()
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

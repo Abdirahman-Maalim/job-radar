@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12
         env:
           POSTGRES_USER: jobradar
           POSTGRES_DB: jobradar
@@ -115,7 +115,6 @@ jobs:
             echo "FAIL: jobradar_app was able to create a table"; exit 1
           fi
           echo "OK: jobradar_app cannot drop or create tables"
-        
       - name: The scanner role cannot read user data
         env:
           PGUSER: jobradar_scanner

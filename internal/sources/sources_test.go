@@ -11,7 +11,7 @@ import (
 )
 
 func testClient() *Client {
-	c := NewClient()
+	c := newClient(true) // fake servers run on 127.0.0.1
 	c.Backoff = time.Millisecond
 	return c
 }
@@ -143,5 +143,39 @@ func TestBadSlugsNeverReachTheNetwork(t *testing.T) {
 	}
 	if calls.Load() != 0 {
 		t.Fatalf("bad slugs caused %d requests", calls.Load())
+	}
+}
+func TestPublicOnly(t *testing.T) {
+	cases := map[string]bool{ // address -> allowed?
+		"8.8.8.8:443":           true,
+		"[2606:4700::1111]:443": true,
+		"8.8.8.8:5432":          false, // database port
+		"127.0.0.1:443":         false, // loopback
+		"10.0.0.5:443":          false, // private network
+		"169.254.169.254:80":    false, // cloud metadata service
+		"100.101.102.103:443":   false, // Tailscale / CGNAT
+		"[::1]:443":             false,
+		"[fd00::1]:443":         false,
+		"0.1.2.3:443":           false,
+	}
+	for addr, allowed := range cases {
+		err := publicOnly("tcp", addr, nil)
+		if (err == nil) != allowed {
+			t.Errorf("%s: allowed=%v, err=%v", addr, allowed, err)
+		}
+	}
+}
+
+func TestProductionClientCannotReachLocalServers(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient() // the real, locked-down client
+	c.Backoff = time.Millisecond
+	var v any
+	if err := c.GetJSON(context.Background(), srv.URL, &v); err == nil || !strings.Contains(err.Error(), "blocked") {
+		t.Fatalf("expected the request to be blocked, got %v", err)
 	}
 }

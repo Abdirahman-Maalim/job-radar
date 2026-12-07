@@ -34,8 +34,7 @@ func TestCheckTLS(t *testing.T) {
 		{"dev allows disable", "development", "postgres://u:p@h/db?sslmode=disable", false},
 		{"prod rejects disable", "production", "postgres://u:p@h/db?sslmode=disable", true},
 		{"prod rejects missing sslmode", "production", "postgres://u:p@h/db", true},
-		{"prod rejects prefer", "production", "postgres://u:p@h/db?sslmode=prefer", true},
-		{"prod allows require", "production", "postgres://u:p@h/db?sslmode=require", false},
+		{"prod rejects require (no certificate check)", "production", "postgres://u:p@h/db?sslmode=require", true},
 		{"prod allows verify-full", "production", "postgres://u:p@h/db?sslmode=verify-full", false},
 	}
 	for _, tt := range tests {
@@ -56,7 +55,7 @@ func TestCheckTLSNeverLeaksPassword(t *testing.T) {
 }
 func TestProductionRequiresHTTPSBaseURL(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
-	t.Setenv("DATABASE_URL", "postgres://u:p@h/db?sslmode=require")
+	t.Setenv("DATABASE_URL", "postgres://u:p@h/db?sslmode=verify-full")
 	t.Setenv("SMTP_ADDR", "smtp.example.com:587")
 	t.Setenv("MAIL_FROM", "no-reply@example.com")
 

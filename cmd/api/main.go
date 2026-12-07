@@ -67,6 +67,7 @@ func run(logger *slog.Logger) error {
 	mux.Handle("POST /api/confirm", confirmLimiter.Middleware(http.HandlerFunc(signupHandler.Confirm)))
 
 	handler := httpx.Chain(mux,
+		httpx.RealIP(cfg.TrustedProxyHeader),
 		httpx.RequestID,
 		httpx.Recover(logger),
 		httpx.RequestLog(logger),
