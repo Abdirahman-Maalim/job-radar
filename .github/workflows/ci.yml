@@ -100,6 +100,7 @@ jobs:
           PGPASSWORD: ci-throwaway-owner
           APP_DB_PASSWORD: ci-throwaway-app
           SCANNER_DB_PASSWORD: ci-throwaway-scanner
+          MATCHER_DB_PASSWORD: ci-throwaway-matcher
         run: psql -v ON_ERROR_STOP=1 -q -f db/roles.sql
 
       - name: The app role can read rows but cannot change the schema
@@ -127,3 +128,26 @@ jobs:
             fi
           done
           echo "OK: jobradar_scanner cannot read any user data"
+        - name: Matcher creates exactly the right matches, once
+        env:
+          MATCHER_DATABASE_URL: postgres://jobradar_matcher:ci-throwaway-matcher@localhost:5432/jobradar?sslmode=disable
+        run: |
+          PGUSER=jobradar PGPASSWORD=ci-throwaway-owner psql -v ON_ERROR_STOP=1 -q -f db/testdata/matcher_fixture.sql
+          go run ./cmd/matcher -once
+          go run ./cmd/matcher -once   # a second run must add nothing
+          n=$(PGUSER=jobradar PGPASSWORD=ci-throwaway-owner psql -tAc 'SELECT count(*) FROM job_matches')
+          if [ "$n" != "2" ]; then echo "FAIL: expected 2 matches, got $n"; exit 1; fi
+          echo "OK: exactly 2 matches, no duplicates"
+
+      - name: The matcher role cannot read emails or names
+        env:
+          PGUSER: jobradar_matcher
+          PGPASSWORD: ci-throwaway-matcher
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'SELECT id, status FROM users;'
+          for q in 'SELECT email FROM users' 'SELECT name FROM users' 'SELECT 1 FROM email_tokens'; do
+            if psql -v ON_ERROR_STOP=1 -c "$q;" 2>/dev/null; then
+              echo "FAIL: jobradar_matcher could run: $q"; exit 1
+            fi
+          done
+          echo "OK: jobradar_matcher cannot read emails, names or tokens"
