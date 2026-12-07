@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-seed scan db-setup db-psql mail-up mail-down tools sec vuln lint secrets
+.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles db-seed scan db-setup db-psql mail-up mail-down reclassify tools sec vuln lint secrets
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -83,6 +83,9 @@ mail-up: db-net
 
 mail-down:
 	docker rm -f jobradar-mail
+
+reclassify:
+	go run ./cmd/scanner -reclassify
 
 tools:
 	go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)

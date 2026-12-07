@@ -4,6 +4,7 @@ package scanner
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,11 +44,13 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 			// and the same job seen on another source (fingerprint).
 			tag, err := tx.Exec(ctx, `
 				INSERT INTO jobs (company_id, company_name, source, external_id, url, title,
-				                  location, description, fingerprint, work_mode, posted_at)
-				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11)
+				                  location, description, fingerprint, work_mode, posted_at,
+				                  languages, service_types)
+				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11, $12, $13)
 				ON CONFLICT DO NOTHING`,
 				c.ID, j.CompanyName, j.Source, j.ExternalID, j.URL, j.Title,
-				j.Location, j.Description, j.Fingerprint(), j.WorkMode, j.PostedAt)
+				j.Location, j.Description, j.Fingerprint(), j.WorkMode, j.PostedAt,
+				nonNil(j.Languages), nonNil(j.ServiceTypes))
 			if err != nil {
 				return err
 			}
@@ -76,4 +79,46 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 		return 0, 0, fmt.Errorf("scanner: save jobs for %s: %w", c.Name, err)
 	}
 	return added, closed, nil
+}
+
+// Reclassify re-runs fn over every stored job and saves the jobs whose result changed.
+// Run it whenever the classifier rules improve.
+func (s *Store) Reclassify(ctx context.Context, fn func(jobs.Job) jobs.Job) (changed int, err error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, title, coalesce(location, ''), coalesce(description, ''),
+		       work_mode, languages, service_types
+		FROM jobs`)
+	if err != nil {
+		return 0, fmt.Errorf("scanner: load jobs: %w", err)
+	}
+	type stored struct {
+		ID, Title, Location, Description, WorkMode string
+		Languages, ServiceTypes                    []string
+	}
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[stored])
+	if err != nil {
+		return 0, fmt.Errorf("scanner: read jobs: %w", err)
+	}
+	for _, r := range all {
+		got := fn(jobs.Job{Title: r.Title, Location: r.Location, Description: r.Description, WorkMode: r.WorkMode})
+		if got.WorkMode == r.WorkMode && slices.Equal(got.Languages, r.Languages) &&
+			slices.Equal(got.ServiceTypes, r.ServiceTypes) {
+			continue
+		}
+		if _, err := s.pool.Exec(ctx, `
+			UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4 WHERE id = $1`,
+			r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode); err != nil {
+			return changed, fmt.Errorf("scanner: update job %s: %w", r.ID, err)
+		}
+		changed++
+	}
+	return changed, nil
+}
+
+// nonNil turns a nil slice into an empty one: the array columns are NOT NULL.
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

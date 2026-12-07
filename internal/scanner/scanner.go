@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/classify"
 	"github.com/Abdirahman-Maalim/job-radar/internal/jobs"
 	"github.com/Abdirahman-Maalim/job-radar/internal/sources"
 )
@@ -69,12 +70,16 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 		return
 	}
 	clean := make([]jobs.Job, 0, len(found))
-	skipped := 0
+	skipped, languageJobs := 0, 0
 	for _, j := range found {
 		cj, err := j.Clean()
 		if err != nil {
 			skipped++
 			continue
+		}
+		cj = classify.Apply(cj)
+		if len(cj.ServiceTypes) > 0 {
+			languageJobs++
 		}
 		clean = append(clean, cj)
 	}
@@ -83,6 +88,6 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 		s.Logger.Error("save failed", "company", c.Name, "err", err)
 		return
 	}
-	s.Logger.Info("company scanned", "company", c.Name, "ats", c.ATS,
-		"found", len(found), "new", added, "closed", closed, "skipped", skipped)
+	s.Logger.Info("company scanned", "company", c.Name, "ats", c.ATS, "found", len(found),
+		"language_jobs", languageJobs, "new", added, "closed", closed, "skipped", skipped)
 }

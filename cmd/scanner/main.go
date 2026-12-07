@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/classify"
 	"github.com/Abdirahman-Maalim/job-radar/internal/config"
 	"github.com/Abdirahman-Maalim/job-radar/internal/db"
 	"github.com/Abdirahman-Maalim/job-radar/internal/scanner"
@@ -26,6 +27,7 @@ func main() {
 
 func run(logger *slog.Logger) error {
 	once := flag.Bool("once", false, "scan one time and exit")
+	reclassify := flag.Bool("reclassify", false, "re-run the classifier over all stored jobs and exit")
 	flag.Parse()
 
 	env := os.Getenv("APP_ENV")
@@ -57,9 +59,19 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	store := scanner.NewStore(pool)
+	if *reclassify {
+		n, err := store.Reclassify(ctx, classify.Apply)
+		if err != nil {
+			return err
+		}
+		logger.Info("reclassify finished", "changed", n)
+		return nil
+	}
+
 	client := sources.NewClient()
 	s := &scanner.Scanner{
-		Store: scanner.NewStore(pool),
+		Store: store,
 		Sources: map[string]sources.Source{
 			"greenhouse": sources.Greenhouse{Client: client},
 			"lever":      sources.Lever{Client: client},

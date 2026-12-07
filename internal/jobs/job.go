@@ -23,15 +23,17 @@ const (
 var ErrInvalid = errors.New("invalid job")
 
 type Job struct {
-	Source      string // e.g. "greenhouse"
-	ExternalID  string // the source's own ID for this posting
-	CompanyName string
-	URL         string
-	Title       string
-	Location    string
-	Description string
-	WorkMode    string // remote, onsite, hybrid or unknown
-	PostedAt    *time.Time
+	Source       string // e.g. "greenhouse"
+	ExternalID   string // the source's own ID for this posting
+	CompanyName  string
+	URL          string
+	Title        string
+	Location     string
+	Description  string
+	WorkMode     string   // remote, onsite, hybrid or unknown
+	Languages    []string // ISO codes, filled by the classifier
+	ServiceTypes []string // translation, interpreting, transcription, ai_training
+	PostedAt     *time.Time
 }
 
 // Clean trims every field to the database limits and rejects jobs we must not store.
