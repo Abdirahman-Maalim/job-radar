@@ -46,3 +46,22 @@ GRANT CONNECT ON DATABASE jobradar TO jobradar_scanner;
 GRANT USAGE ON SCHEMA public TO jobradar_scanner;
 GRANT SELECT ON companies TO jobradar_scanner;
 GRANT SELECT, INSERT, UPDATE ON jobs TO jobradar_scanner;
+-- ---------------------------------------------------------------------------
+-- Matcher role: reads preferences and jobs, writes matches. Column-level grants
+-- let it see a user's id and status, but never their email or name.
+\getenv matcher_password MATCHER_DB_PASSWORD
+
+SELECT format('CREATE ROLE jobradar_matcher LOGIN PASSWORD %L', :'matcher_password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jobradar_matcher')
+\gexec
+
+ALTER ROLE jobradar_matcher WITH LOGIN PASSWORD :'matcher_password'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+    CONNECTION LIMIT 5;
+ALTER ROLE jobradar_matcher SET statement_timeout = '60s';
+
+GRANT CONNECT ON DATABASE jobradar TO jobradar_matcher;
+GRANT USAGE ON SCHEMA public TO jobradar_matcher;
+GRANT SELECT (id, status, confirmed_at) ON users TO jobradar_matcher;
+GRANT SELECT ON user_preferences, user_language_pairs, jobs TO jobradar_matcher;
+GRANT SELECT (user_id, job_id), INSERT ON job_matches TO jobradar_matcher;
