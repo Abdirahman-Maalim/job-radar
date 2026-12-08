@@ -81,38 +81,57 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 	return added, closed, nil
 }
 
+// reclassifyPage is how many jobs Reclassify reads and updates per round trip.
+const reclassifyPage = 500
+
 // Reclassify re-runs fn over every stored job and saves the jobs whose result changed.
-// Run it whenever the classifier rules improve.
+// Run it whenever the classifier rules improve. It works through the table in pages
+// ordered by id (keyset pagination), so memory stays flat however many jobs there are,
+// and it sends each page's updates in one batch instead of one round trip per job.
 func (s *Store) Reclassify(ctx context.Context, fn func(jobs.Job) jobs.Job) (changed int, err error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT id, title, coalesce(location, ''), coalesce(description, ''),
-		       work_mode, languages, service_types
-		FROM jobs`)
-	if err != nil {
-		return 0, fmt.Errorf("scanner: load jobs: %w", err)
-	}
 	type stored struct {
 		ID, Title, Location, Description, WorkMode string
 		Languages, ServiceTypes                    []string
 	}
-	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[stored])
-	if err != nil {
-		return 0, fmt.Errorf("scanner: read jobs: %w", err)
-	}
-	for _, r := range all {
-		got := fn(jobs.Job{Title: r.Title, Location: r.Location, Description: r.Description, WorkMode: r.WorkMode})
-		if got.WorkMode == r.WorkMode && slices.Equal(got.Languages, r.Languages) &&
-			slices.Equal(got.ServiceTypes, r.ServiceTypes) {
-			continue
+	lastID := "00000000-0000-0000-0000-000000000000"
+	for {
+		rows, err := s.pool.Query(ctx, `
+			SELECT id, title, coalesce(location, ''), coalesce(description, ''),
+			       work_mode, languages, service_types
+			FROM jobs
+			WHERE id > $1
+			ORDER BY id
+			LIMIT $2`, lastID, reclassifyPage)
+		if err != nil {
+			return changed, fmt.Errorf("scanner: load jobs: %w", err)
 		}
-		if _, err := s.pool.Exec(ctx, `
-			UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4 WHERE id = $1`,
-			r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode); err != nil {
-			return changed, fmt.Errorf("scanner: update job %s: %w", r.ID, err)
+		page, err := pgx.CollectRows(rows, pgx.RowToStructByPos[stored])
+		if err != nil {
+			return changed, fmt.Errorf("scanner: read jobs: %w", err)
 		}
-		changed++
+
+		batch := &pgx.Batch{}
+		for _, r := range page {
+			got := fn(jobs.Job{Title: r.Title, Location: r.Location, Description: r.Description, WorkMode: r.WorkMode})
+			if got.WorkMode == r.WorkMode && slices.Equal(got.Languages, r.Languages) &&
+				slices.Equal(got.ServiceTypes, r.ServiceTypes) {
+				continue
+			}
+			batch.Queue(`UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4 WHERE id = $1`,
+				r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode)
+		}
+		if batch.Len() > 0 {
+			// Close reads every result and returns the first error.
+			if err := s.pool.SendBatch(ctx, batch).Close(); err != nil {
+				return changed, fmt.Errorf("scanner: update jobs: %w", err)
+			}
+			changed += batch.Len()
+		}
+		if len(page) < reclassifyPage {
+			return changed, nil
+		}
+		lastID = page[len(page)-1].ID
 	}
-	return changed, nil
 }
 
 // nonNil turns a nil slice into an empty one: the array columns are NOT NULL.
