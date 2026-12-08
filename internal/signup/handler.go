@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
+	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 )
 
 type Mailer interface {
-	Send(ctx context.Context, to, subject, body string) error
+	Send(ctx context.Context, msg mail.Message) error
 }
 
 type Handler struct {
@@ -74,7 +75,8 @@ func (h *Handler) sendConfirmation(to, raw string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if err := h.Mailer.Send(ctx, to, "Confirm your job alerts", body); err != nil {
+		msg := mail.Message{To: to, Subject: "Confirm your job alerts", Body: body}
+		if err := h.Mailer.Send(ctx, msg); err != nil {
 			h.Logger.Error("confirmation email failed", "err", err)
 		}
 	}()

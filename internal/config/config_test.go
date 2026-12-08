@@ -5,24 +5,54 @@ import (
 	"testing"
 )
 
-func TestLoadDefaults(t *testing.T) {
+// 32 bytes in hex; tests only.
+const testSecret = "abababababababababababababababababababababababababababababababab"
+
+func setBaseEnv(t *testing.T) {
 	t.Setenv("APP_ENV", "")
 	t.Setenv("PORT", "")
 	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db?sslmode=disable")
+	t.Setenv("UNSUBSCRIBE_SECRET", testSecret)
+	t.Setenv("TRUSTED_PROXY_HEADER", "")
+	t.Setenv("PUBLIC_BASE_URL", "")
+	t.Setenv("SMTP_ADDR", "")
+	t.Setenv("MAIL_FROM", "")
+}
+
+func TestLoadDefaults(t *testing.T) {
+	setBaseEnv(t)
 	c, err := Load()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if c.Env != "development" || c.Port != "8080" {
-		t.Fatalf("got env=%q port=%q", c.Env, c.Port)
+	if c.Env != "development" || c.Port != "8080" || c.Mail.SMTPAddr != "localhost:1025" {
+		t.Fatalf("got env=%q port=%q smtp=%q", c.Env, c.Port, c.Mail.SMTPAddr)
 	}
 }
 
 func TestDatabaseURLRequired(t *testing.T) {
-	t.Setenv("APP_ENV", "")
+	setBaseEnv(t)
 	t.Setenv("DATABASE_URL", "")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error when DATABASE_URL is empty")
+	}
+}
+
+func TestUnsubscribeSecretMustBeStrong(t *testing.T) {
+	for _, v := range []string{"", "not-hex", "abcd"} {
+		setBaseEnv(t)
+		t.Setenv("UNSUBSCRIBE_SECRET", v)
+		if _, err := Load(); err == nil {
+			t.Errorf("secret %q should be rejected", v)
+		}
+	}
+}
+
+func TestTrustedProxyHeaderIsValidated(t *testing.T) {
+	setBaseEnv(t)
+	t.Setenv("TRUSTED_PROXY_HEADER", "X-Forwarded-For")
+	if _, err := Load(); err == nil {
+		t.Fatal("only CF-Connecting-IP should be accepted")
 	}
 }
 
@@ -53,7 +83,9 @@ func TestCheckTLSNeverLeaksPassword(t *testing.T) {
 		t.Fatalf("error must exist and must not contain the password, got: %v", err)
 	}
 }
+
 func TestProductionRequiresHTTPSBaseURL(t *testing.T) {
+	setBaseEnv(t)
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://u:p@h/db?sslmode=verify-full")
 	t.Setenv("SMTP_ADDR", "smtp.example.com:587")
@@ -68,7 +100,7 @@ func TestProductionRequiresHTTPSBaseURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if c.PublicBaseURL != "https://example.com" {
-		t.Fatalf("trailing slash not trimmed: %q", c.PublicBaseURL)
+	if c.Mail.PublicBaseURL != "https://example.com" {
+		t.Fatalf("trailing slash not trimmed: %q", c.Mail.PublicBaseURL)
 	}
 }
