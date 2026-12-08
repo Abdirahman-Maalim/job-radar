@@ -157,7 +157,8 @@ jobs:
             fi
           done
           echo "OK: jobradar_matcher cannot read emails, names or tokens"
-            - name: Notifier emails the matches once, with one-click unsubscribe
+
+      - name: Notifier emails the matches once, with one-click unsubscribe
         env:
           NOTIFIER_DATABASE_URL: postgres://jobradar_notifier:ci-throwaway-notifier@localhost:5432/jobradar?sslmode=disable
           UNSUBSCRIBE_SECRET: "0000000000000000000000000000000000000000000000000000000000000000"
