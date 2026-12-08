@@ -12,11 +12,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/cleanup"
 	"github.com/Abdirahman-Maalim/job-radar/internal/config"
 	"github.com/Abdirahman-Maalim/job-radar/internal/db"
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 	"github.com/Abdirahman-Maalim/job-radar/internal/signup"
+	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
 )
 
 func main() {
@@ -42,29 +44,33 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthz)
-	mux.HandleFunc("GET /readyz", readyz(pool, logger))
+	go cleanup.Loop(ctx, pool, logger, 24*time.Hour)
 
-	signupLimiter := httpx.NewRateLimiter(2*time.Minute, 3) // 3 quick tries, then 1 per 2 minutes per IP
-	confirmLimiter := httpx.NewRateLimiter(10*time.Second, 10)
+	signupLimiter := httpx.NewRateLimiter(2*time.Minute, 3)  // 3 quick tries, then 1 per 2 minutes per IP
+	tokenLimiter := httpx.NewRateLimiter(10*time.Second, 10) // confirm and unsubscribe links
 	go signupLimiter.Cleanup(ctx, 15*time.Minute)
-	go confirmLimiter.Cleanup(ctx, 15*time.Minute)
+	go tokenLimiter.Cleanup(ctx, 15*time.Minute)
 
 	signupHandler := &signup.Handler{
 		Store: signup.NewStore(pool),
 		Mailer: mail.SMTP{
-			Addr:       cfg.SMTPAddr,
-			From:       cfg.MailFrom,
-			Username:   cfg.SMTPUsername,
-			Password:   cfg.SMTPPassword,
+			Addr:       cfg.Mail.SMTPAddr,
+			From:       cfg.Mail.MailFrom,
+			Username:   cfg.Mail.SMTPUsername,
+			Password:   cfg.Mail.SMTPPassword,
 			RequireTLS: cfg.Env != "development",
 		},
-		BaseURL: cfg.PublicBaseURL,
+		BaseURL: cfg.Mail.PublicBaseURL,
 		Logger:  logger,
 	}
+	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Logger: logger}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("GET /readyz", readyz(pool, logger))
 	mux.Handle("POST /api/signup", signupLimiter.Middleware(http.HandlerFunc(signupHandler.Signup)))
-	mux.Handle("POST /api/confirm", confirmLimiter.Middleware(http.HandlerFunc(signupHandler.Confirm)))
+	mux.Handle("POST /api/confirm", tokenLimiter.Middleware(http.HandlerFunc(signupHandler.Confirm)))
+	mux.Handle("POST /api/unsubscribe", tokenLimiter.Middleware(http.HandlerFunc(unsubHandler.Unsubscribe)))
 
 	handler := httpx.Chain(mux,
 		httpx.RealIP(cfg.TrustedProxyHeader),
