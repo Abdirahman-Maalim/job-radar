@@ -55,6 +55,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
+      mailpit:
+        image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+        ports:
+          - 1025:1025
+          - 8025:8025
       postgres:
         image: postgres:17.12
         env:
@@ -101,6 +106,7 @@ jobs:
           APP_DB_PASSWORD: ci-throwaway-app
           SCANNER_DB_PASSWORD: ci-throwaway-scanner
           MATCHER_DB_PASSWORD: ci-throwaway-matcher
+          NOTIFIER_DB_PASSWORD: ci-throwaway-notifier
         run: psql -v ON_ERROR_STOP=1 -q -f db/roles.sql
 
       - name: The app role can read rows but cannot change the schema
@@ -151,3 +157,30 @@ jobs:
             fi
           done
           echo "OK: jobradar_matcher cannot read emails, names or tokens"
+            - name: Notifier emails the matches once, with one-click unsubscribe
+        env:
+          NOTIFIER_DATABASE_URL: postgres://jobradar_notifier:ci-throwaway-notifier@localhost:5432/jobradar?sslmode=disable
+          UNSUBSCRIBE_SECRET: "0000000000000000000000000000000000000000000000000000000000000000"
+        run: |
+          go run ./cmd/notifier -once
+          go run ./cmd/notifier -once   # a second run must send nothing
+          total=$(curl -s localhost:8025/api/v1/messages | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')
+          if [ "$total" != "1" ]; then echo "FAIL: expected 1 email, got $total"; exit 1; fi
+          curl -s localhost:8025/api/v1/message/latest | grep -q 'List-Unsubscribe=One-Click' \
+            || { echo "FAIL: one-click unsubscribe header missing"; exit 1; }
+          unsent=$(PGUSER=jobradar PGPASSWORD=ci-throwaway-owner psql -tAc 'SELECT count(*) FROM job_matches WHERE sent_at IS NULL')
+          if [ "$unsent" != "0" ]; then echo "FAIL: $unsent matches still unsent"; exit 1; fi
+          echo "OK: one email with both jobs, sent once, with one-click unsubscribe"
+
+      - name: The notifier role cannot read names, tokens or language pairs
+        env:
+          PGUSER: jobradar_notifier
+          PGPASSWORD: ci-throwaway-notifier
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'SELECT id, email FROM users LIMIT 1;'
+          for q in 'SELECT name FROM users' 'SELECT 1 FROM email_tokens' 'SELECT 1 FROM user_language_pairs' 'SELECT description FROM jobs'; do
+            if psql -v ON_ERROR_STOP=1 -c "$q;" 2>/dev/null; then
+              echo "FAIL: jobradar_notifier could run: $q"; exit 1
+            fi
+          done
+          echo "OK: jobradar_notifier is limited to what sending needs"

@@ -65,3 +65,24 @@ GRANT USAGE ON SCHEMA public TO jobradar_matcher;
 GRANT SELECT (id, status, confirmed_at) ON users TO jobradar_matcher;
 GRANT SELECT ON user_preferences, user_language_pairs, jobs TO jobradar_matcher;
 GRANT SELECT (user_id, job_id), INSERT ON job_matches TO jobradar_matcher;
+-- ---------------------------------------------------------------------------
+-- Notifier role: needs a user's email to send to, but not their name, tokens or
+-- language pairs. It can only record what was sent.
+\getenv notifier_password NOTIFIER_DB_PASSWORD
+
+SELECT format('CREATE ROLE jobradar_notifier LOGIN PASSWORD %L', :'notifier_password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jobradar_notifier')
+\gexec
+
+ALTER ROLE jobradar_notifier WITH LOGIN PASSWORD :'notifier_password'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+    CONNECTION LIMIT 5;
+ALTER ROLE jobradar_notifier SET statement_timeout = '60s';
+
+GRANT CONNECT ON DATABASE jobradar TO jobradar_notifier;
+GRANT USAGE ON SCHEMA public TO jobradar_notifier;
+GRANT SELECT (id, email, status, last_notified_at, notify_failures),
+      UPDATE (last_notified_at, notify_failures) ON users TO jobradar_notifier;
+GRANT SELECT (user_id, alert_frequency) ON user_preferences TO jobradar_notifier;
+GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at) ON jobs TO jobradar_notifier;
+GRANT SELECT, UPDATE (sent_at) ON job_matches TO jobradar_notifier;

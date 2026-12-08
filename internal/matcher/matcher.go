@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	backlog   = 7 * 24 * time.Hour  // a new user also gets matching jobs from the week before confirming
+	backlog   = 30 * 24 * time.Hour // a new user also gets matching jobs from the month before confirming
 	maxJobAge = 30 * 24 * time.Hour // older jobs are never matched
 )
 
@@ -37,7 +37,17 @@ func (m *Matcher) Run(ctx context.Context) (int64, error) {
 
 const matchSQL = `
 INSERT INTO job_matches (user_id, job_id, deliver_after)
-SELECT u.id, j.id, j.first_seen_at + make_interval(secs => $1)
+SELECT u.id, j.id,
+	CASE
+		-- New job, posted after the user joined: the normal delay (0 now, 12h for a future free plan).
+		WHEN j.first_seen_at >= u.confirmed_at
+			THEN j.first_seen_at + make_interval(secs => $1)
+		-- Backlog from the last 15 days: in the welcome email, right away.
+		WHEN j.first_seen_at >= u.confirmed_at - interval '15 days'
+			THEN u.confirmed_at
+		-- Older backlog (15–30 days), still open: a second email 12 hours later.
+		ELSE u.confirmed_at + interval '12 hours'
+	END
 FROM users u
 JOIN user_preferences p ON p.user_id = u.id
 JOIN LATERAL (
