@@ -73,8 +73,12 @@ func run(logger *slog.Logger) error {
 	s := &scanner.Scanner{
 		Store: store,
 		Sources: map[string]sources.Source{
-			"greenhouse": sources.Greenhouse{Client: client},
-			"lever":      sources.Lever{Client: client},
+			"greenhouse":      sources.Greenhouse{Client: client},
+			"lever":           sources.Lever{Client: client},
+			"ashby":           sources.Ashby{Client: client},
+			"workable":        sources.Workable{Client: client},
+			"smartrecruiters": sources.SmartRecruiters{Client: client},
+			"recruitee":       sources.Recruitee{Client: client},
 		},
 		Logger: logger,
 	}
