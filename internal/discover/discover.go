@@ -1,0 +1,357 @@
+// Package discover finds which applicant tracking system (ATS) a company posts its jobs on,
+// and the company's ID (slug) there. It first looks for ATS links on the company's own
+// careers pages, then tries slugs made from the company name. A guess only counts when
+// the ATS returns at least one open job for it: some APIs answer 200 with an empty list
+// for any slug, which would make every guess look right.
+package discover
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
+
+	"github.com/Abdirahman-Maalim/job-radar/internal/sources"
+)
+
+// Order in which name guesses are tried on each ATS.
+var Order = []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters"}
+
+// How the result was found. Name guesses can hit a different company with the same
+// name, so they must be reviewed by a person before going into the seed data.
+const (
+	ViaLink  = "careers page link"
+	ViaGuess = "name guess (check it)"
+)
+
+type Company struct {
+	Name    string
+	Website string // optional, e.g. "transperfect.com"
+}
+
+// Status is the outcome of looking for one company.
+type Status int
+
+const (
+	NotFound Status = iota // every probe got a clear "no board here"
+	Found
+	Unsure // nothing found, but some probes were rate-limited or failed: try again later
+)
+
+type Result struct {
+	Company Company
+	ATS     string
+	Slug    string
+	Jobs    int
+	Via     string
+}
+
+// PageGetter fetches a web page; *sources.Client is the real one.
+type PageGetter interface {
+	GetPage(ctx context.Context, rawURL string, maxBytes int64) (string, error)
+}
+
+type Finder struct {
+	Pages   PageGetter
+	Sources map[string]sources.Source // keyed by ATS name, as in the scanner
+	// Limits paces the probes per ATS. Discovery sends hundreds of guesses to the same
+	// few APIs; without pacing they answer 429 and real boards look like misses.
+	Limits map[string]*rate.Limiter
+	// OnUnclear, if set, is told about every probe that got no clear answer, so the
+	// cause (429, 503, timeout...) shows up in the logs instead of being guessed at.
+	OnUnclear func(ats, slug string, err error)
+	// PauseAfter stops probing an ATS for the rest of the run after this many unclear
+	// answers in a row (0 = never). An API that keeps saying 429 has blocked us for a
+	// while; waiting on every remaining guess only makes the run take hours.
+	PauseAfter int
+	// OnPause, if set, is told once when an ATS is paused.
+	OnPause func(ats string)
+
+	mu      sync.Mutex
+	strikes map[string]int
+	paused  map[string]bool
+}
+
+func (f *Finder) isPaused(ats string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.paused[ats]
+}
+
+// record counts unclear answers in a row per ATS and pauses the ATS at PauseAfter.
+func (f *Finder) record(ats string, sure bool) {
+	if f.PauseAfter <= 0 {
+		return
+	}
+	f.mu.Lock()
+	if f.strikes == nil {
+		f.strikes, f.paused = map[string]int{}, map[string]bool{}
+	}
+	if sure {
+		f.strikes[ats] = 0
+		f.mu.Unlock()
+		return
+	}
+	f.strikes[ats]++
+	pauseNow := f.strikes[ats] >= f.PauseAfter && !f.paused[ats]
+	if pauseNow {
+		f.paused[ats] = true
+	}
+	f.mu.Unlock()
+	if pauseNow && f.OnPause != nil {
+		f.OnPause(ats)
+	}
+}
+
+// slowerATS caps the rate for APIs that throttle long bursts. Workable answered
+// a 125-company run with throttling, though it answers single requests fine.
+var slowerATS = map[string]float64{"workable": 0.5}
+
+// NewLimits allows perSecond probes per second to each ATS (less for slowerATS).
+func NewLimits(perSecond float64) map[string]*rate.Limiter {
+	out := map[string]*rate.Limiter{}
+	for _, ats := range Order {
+		r := perSecond
+		if slow, ok := slowerATS[ats]; ok && slow < r {
+			r = slow
+		}
+		out[ats] = rate.NewLimiter(rate.Limit(r), 1)
+	}
+	return out
+}
+
+const (
+	maxPage      = 2 << 20         // read at most 2 MB of a careers page
+	probeTimeout = 2 * time.Minute // room for retries that honour Retry-After
+)
+
+// careerPaths are tried on the company's website, in order.
+var careerPaths = []string{"/careers", "/jobs", "/join-us", "/work-with-us", ""}
+
+// hostRe accepts a plain public hostname only: no scheme, port, path, user info or IP.
+var hostRe = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$`)
+
+// Find returns the first ATS board with open jobs. When nothing is found it says whether
+// that is certain (NotFound) or whether some probes could not be completed (Unsure).
+func (f *Finder) Find(ctx context.Context, c Company) (Result, Status) {
+	var res Result
+	unsure := false
+	tried := map[string]bool{}
+	try := func(ats, slug, via string) bool {
+		key := ats + ":" + strings.ToLower(slug)
+		if tried[key] {
+			return false
+		}
+		tried[key] = true
+		n, sure := f.count(ctx, c.Name, ats, slug)
+		if !sure {
+			unsure = true
+		}
+		if n > 0 {
+			res = Result{Company: c, ATS: ats, Slug: slug, Jobs: n, Via: via}
+			return true
+		}
+		return false
+	}
+
+	if host, okHost := Host(c.Website); okHost {
+		for _, path := range careerPaths {
+			if ctx.Err() != nil {
+				return Result{}, Unsure
+			}
+			page, err := f.Pages.GetPage(ctx, "https://"+host+path, maxPage)
+			if err != nil {
+				continue
+			}
+			for _, h := range FindLinks(page) {
+				if try(h.ATS, h.Slug, ViaLink) {
+					return res, Found
+				}
+			}
+		}
+	}
+	for _, slug := range Candidates(c.Name, c.Website) {
+		for _, ats := range Order {
+			if ctx.Err() != nil {
+				return Result{}, Unsure
+			}
+			if try(ats, slug, ViaGuess) {
+				return res, Found
+			}
+		}
+	}
+	if unsure {
+		return Result{}, Unsure
+	}
+	return Result{}, NotFound
+}
+
+// count returns how many jobs the ATS lists for slug. sure is false when the answer
+// isn't a clear "no board": rate limits, server errors, timeouts.
+func (f *Finder) count(ctx context.Context, company, ats, slug string) (n int, sure bool) {
+	src, ok := f.Sources[ats]
+	if !ok {
+		return 0, true
+	}
+	if f.isPaused(ats) {
+		return 0, false // not checked: the company goes on the retry list
+	}
+	if lim := f.Limits[ats]; lim != nil {
+		if err := lim.Wait(ctx); err != nil {
+			return 0, false
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	list, err := src.Fetch(ctx, company, slug)
+	if err != nil {
+		if noBoard(err) {
+			f.record(ats, true)
+			return 0, true
+		}
+		if f.OnUnclear != nil {
+			f.OnUnclear(ats, slug, err)
+		}
+		f.record(ats, false)
+		return 0, false
+	}
+	f.record(ats, true)
+	return len(list), true
+}
+
+// noBoard reports whether err clearly means "this company has no board here".
+func noBoard(err error) bool {
+	if errors.Is(err, sources.ErrBadSlug) {
+		return true
+	}
+	var se *sources.StatusError
+	if errors.As(err, &se) {
+		switch se.Code {
+		case http.StatusBadRequest, http.StatusNotFound, http.StatusGone, http.StatusUnprocessableEntity:
+			return true
+		}
+		return false // 429, 403, 5xx: the API didn't really answer
+	}
+	var dnsErr *net.DNSError // Recruitee: no such subdomain
+	return errors.As(err, &dnsErr) && dnsErr.IsNotFound
+}
+
+// Host turns "https://www.Example.com/careers" or "example.com" into "example.com".
+func Host(website string) (string, bool) {
+	s := strings.ToLower(strings.TrimSpace(website))
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimPrefix(s, "www.")
+	if !hostRe.MatchString(s) {
+		return "", false
+	}
+	return s, true
+}
+
+// Hit is an ATS link found on a page.
+type Hit struct{ ATS, Slug string }
+
+var linkPatterns = []struct {
+	ats string
+	re  *regexp.Regexp
+}{
+	{"greenhouse", regexp.MustCompile(`(?i)(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([A-Za-z0-9_-]+)`)},
+	{"lever", regexp.MustCompile(`(?i)jobs\.lever\.co/([A-Za-z0-9_.-]+)`)},
+	{"ashby", regexp.MustCompile(`(?i)jobs\.ashbyhq\.com/([A-Za-z0-9_.-]+)`)},
+	{"workable", regexp.MustCompile(`(?i)apply\.workable\.com/([A-Za-z0-9_-]+)`)},
+	{"recruitee", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.recruitee\.com`)},
+	{"smartrecruiters", regexp.MustCompile(`(?i)(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9_-]+)`)},
+}
+
+// Path parts that appear right after an ATS host but are not company slugs.
+var notSlugs = map[string]bool{"embed": true, "api": true, "www": true, "app": true, "jobs": true,
+	"careers": true, "js": true, "v1": true, "widget": true, "static": true, "assets": true, "cdn": true, "j": true}
+
+// FindLinks returns every ATS board linked from a page, in order of appearance per ATS.
+func FindLinks(page string) []Hit {
+	var out []Hit
+	for _, p := range linkPatterns {
+		for _, m := range p.re.FindAllStringSubmatch(page, -1) {
+			slug := strings.Trim(m[1], ".")
+			h := Hit{ATS: p.ats, Slug: slug}
+			if slug == "" || notSlugs[strings.ToLower(slug)] || slices.Contains(out, h) {
+				continue
+			}
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// Trailing words that companies often drop from their ATS slug.
+var suffixWords = map[string]bool{"group": true, "global": true, "international": true, "worldwide": true,
+	"services": true, "service": true, "solutions": true, "inc": true, "llc": true, "ltd": true, "gmbh": true,
+	"co": true, "corp": true, "corporation": true, "limited": true, "language": true, "languages": true,
+	"translation": true, "translations": true, "interpreting": true, "interpreters": true}
+
+// A slug made only of these words would match unrelated companies.
+var tooGeneric = map[string]bool{"language": true, "languages": true, "translation": true,
+	"translations": true, "global": true, "international": true, "services": true}
+
+var parens = regexp.MustCompile(`\([^)]*\)`)
+
+var accents = strings.NewReplacer("å", "a", "ä", "a", "à", "a", "á", "a", "â", "a", "ö", "o", "ø", "o",
+	"ó", "o", "ô", "o", "é", "e", "è", "e", "ê", "e", "ë", "e", "ü", "u", "ú", "u", "í", "i", "ñ", "n",
+	"ç", "c", "ß", "ss")
+
+// Candidates returns slug guesses for a company, most likely first:
+// "Propio Language Services" -> propiolanguageservices, propio-language-services, propio, ...
+func Candidates(name, website string) []string {
+	n := accents.Replace(strings.ToLower(parens.ReplaceAllString(name, " ")))
+	words := strings.FieldsFunc(n, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+
+	var out []string
+	add := func(s string) {
+		if len(s) >= 2 && len(s) <= 63 && !tooGeneric[s] && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	add(strings.Join(words, ""))
+	add(strings.Join(words, "-"))
+
+	core := words
+	for len(core) > 1 && suffixWords[core[len(core)-1]] {
+		core = core[:len(core)-1]
+	}
+	if len(core) < len(words) {
+		add(strings.Join(core, ""))
+		add(strings.Join(core, "-"))
+	}
+	if host, ok := Host(website); ok {
+		add(strings.SplitN(host, ".", 2)[0])
+	}
+	return out
+}
+
+// BoardURL is the public jobs page for a board, for a person to check a result.
+func BoardURL(ats, slug string) string {
+	switch ats {
+	case "greenhouse":
+		return "https://boards.greenhouse.io/" + slug
+	case "lever":
+		return "https://jobs.lever.co/" + slug
+	case "ashby":
+		return "https://jobs.ashbyhq.com/" + slug
+	case "workable":
+		return "https://apply.workable.com/" + slug
+	case "recruitee":
+		return "https://" + strings.ToLower(slug) + ".recruitee.com"
+	case "smartrecruiters":
+		return "https://jobs.smartrecruiters.com/" + slug
+	}
+	return ""
+}
