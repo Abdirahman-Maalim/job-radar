@@ -179,3 +179,45 @@ func TestProductionClientCannotReachLocalServers(t *testing.T) {
 		t.Fatalf("expected the request to be blocked, got %v", err)
 	}
 }
+
+func TestRetryAfter(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	cases := map[string]time.Duration{
+		"":                              0,
+		"5":                             5 * time.Second,
+		"0":                             0,
+		"-3":                            0,
+		"3600":                          maxRetryAfter, // capped
+		"soon":                          0,
+		"Tue, 08 Dec 2026 12:00:20 GMT": 20 * time.Second,
+		"Tue, 08 Dec 2026 11:00:00 GMT": 0, // in the past
+	}
+	for in, want := range cases {
+		if got := retryAfter(in, now); got != want {
+			t.Errorf("retryAfter(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestGetJSONHonoursRetryAfter(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+
+	start := time.Now()
+	var v any
+	if err := testClient().GetJSON(context.Background(), srv.URL, &v); err != nil {
+		t.Fatal(err)
+	}
+	// testClient's own backoff is 1ms, so waiting ~1s proves the header was used.
+	if waited := time.Since(start); waited < 900*time.Millisecond {
+		t.Fatalf("retried after %v, want about 1s", waited)
+	}
+}

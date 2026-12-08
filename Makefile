@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets
+.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -26,10 +26,24 @@ notify:
 
 db-seed:
 	docker exec -i jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/seed/companies.sql
+	@if [ -f db/seed/discovered.sql ]; then \
+		docker exec -i jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/seed/discovered.sql; fi
+
+# Finds each watch-list company's ATS board; writes SQL to review, never to the database.
+discover:
+	go run ./cmd/discover -in db/seed/watchlist.txt -retry-file /tmp/discover-retry.txt > /tmp/discovered.sql
+	@echo "Review /tmp/discovered.sql, then copy the lines you trust into db/seed/discovered.sql"
+	@echo "Companies that could not be checked: /tmp/discover-retry.txt (make discover-retry)"
+
+# Re-checks only the companies the last run could not check.
+discover-retry:
+	go run ./cmd/discover -in /tmp/discover-retry.txt -retry-file /tmp/discover-retry2.txt > /tmp/discovered-retry.sql
+	@mv /tmp/discover-retry2.txt /tmp/discover-retry.txt
+	@echo "Review /tmp/discovered-retry.sql; still unchecked: /tmp/discover-retry.txt"
 
 scan:
 	go run ./cmd/scanner -once
-	
+
 db-setup: db-migrate db-roles
 
 db-psql:

@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,6 +39,19 @@ var (
 		netip.MustParsePrefix("64:ff9b::/96"), // NAT64 can reach internal IPv4
 	}
 )
+
+// StatusError is a response with an unexpected HTTP status. Callers use errors.As to
+// tell "this board doesn't exist" (404) from "try again later" (429, 5xx).
+type StatusError struct {
+	Code       int
+	RetryAfter time.Duration // from the Retry-After header on 429/503; 0 if absent
+}
+
+// maxRetryAfter caps how long we honour a server's Retry-After, so a hostile or broken
+// server can't park a worker for hours.
+const maxRetryAfter = 60 * time.Second
+
+func (e *StatusError) Error() string { return fmt.Sprintf("status %d", e.Code) }
 
 // Client is a cautious HTTP client for untrusted third-party APIs.
 type Client struct {
@@ -120,10 +135,16 @@ func (c *Client) GetJSON(ctx context.Context, rawURL string, dst any) error {
 	var lastErr error
 	for attempt := 0; attempt < c.Attempts; attempt++ {
 		if attempt > 0 {
+			wait := c.Backoff * time.Duration(attempt*attempt)
+			// When the server says how long to wait, wait that long (capped).
+			var se *StatusError
+			if errors.As(lastErr, &se) && se.RetryAfter > wait {
+				wait = min(se.RetryAfter, maxRetryAfter)
+			}
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(c.Backoff * time.Duration(attempt*attempt)):
+			case <-time.After(wait):
 			}
 		}
 		retry, err := c.getOnce(ctx, rawURL, dst)
@@ -155,12 +176,56 @@ func (c *Client) getOnce(ctx context.Context, rawURL string, dst any) (retry boo
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		return true, fmt.Errorf("status %d", resp.StatusCode)
+		return true, &StatusError{Code: resp.StatusCode, RetryAfter: retryAfter(resp.Header.Get("Retry-After"), time.Now())}
 	case resp.StatusCode != http.StatusOK:
-		return false, fmt.Errorf("status %d", resp.StatusCode)
+		return false, &StatusError{Code: resp.StatusCode}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, c.MaxBody)).Decode(dst); err != nil {
 		return false, fmt.Errorf("decode response: %w", err)
 	}
 	return false, nil
+}
+
+// GetPage fetches a web page once (no retries) and returns at most maxBytes of its body.
+// Discovery uses it to read companies' careers pages. It goes through the same
+// public-only dialer as every API call, so a page can't be used to reach internal hosts.
+func (c *Client) GetPage(ctx context.Context, rawURL string, maxBytes int64) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		return "", &StatusError{Code: resp.StatusCode}
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes))
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// retryAfter parses a Retry-After header: either seconds ("30") or an HTTP date.
+func retryAfter(v string, now time.Time) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(v); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		return min(time.Duration(secs)*time.Second, maxRetryAfter)
+	}
+	if t, err := http.ParseTime(v); err == nil && t.After(now) {
+		return min(t.Sub(now), maxRetryAfter)
+	}
+	return 0
 }
