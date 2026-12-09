@@ -24,3 +24,9 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('Lionbridge', 'workable', 'l
 INSERT INTO companies (name, ats, ats_slug) VALUES ('ProTranslating', 'workable', 'protranslating') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('TransPerfect', 'workable', 'transperfect') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Word360', 'workable', 'word360') ON CONFLICT (ats, ats_slug) DO NOTHING;
+-- BambooHR and Breezy (step 6b-2b): boards found by the earlier Python tool and checked
+-- live before merging.
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Day Translations', 'bamboohr', 'daytranslations') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Linguava Interpreters', 'bamboohr', 'linguava') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('CLEAR Global', 'bamboohr', 'clear') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Jeenie', 'breezy', 'jeenie') ON CONFLICT (ats, ats_slug) DO NOTHING;

@@ -79,6 +79,8 @@ func run(logger *slog.Logger) error {
 			"workable":        sources.Workable{Client: client},
 			"smartrecruiters": sources.SmartRecruiters{Client: client},
 			"recruitee":       sources.Recruitee{Client: client},
+			"breezy":          sources.Breezy{Client: client},
+			"bamboohr":        sources.BambooHR{Client: client},
 		},
 		Logger: logger,
 	}

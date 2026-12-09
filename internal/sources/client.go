@@ -27,6 +27,10 @@ type Source interface {
 
 var (
 	ErrBadSlug = errors.New("invalid company slug")
+	// ErrNotJSON means the server answered 200 with something other than the expected
+	// JSON, such as a marketing page that an unknown subdomain redirects to. Discovery
+	// treats it as "no board here"; for a known company it is reported like any error.
+	ErrNotJSON = errors.New("response is not the expected JSON")
 	// Slugs go into URL paths, so only plain identifiers are allowed (no "/", "..", "?" or "@").
 	slugRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 
@@ -181,7 +185,7 @@ func (c *Client) getOnce(ctx context.Context, rawURL string, dst any) (retry boo
 		return false, &StatusError{Code: resp.StatusCode}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, c.MaxBody)).Decode(dst); err != nil {
-		return false, fmt.Errorf("decode response: %w", err)
+		return false, fmt.Errorf("%w: %v", ErrNotJSON, err)
 	}
 	return false, nil
 }
