@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -37,6 +38,9 @@ func Load() (Config, error) {
 		Port:               getenv("PORT", "8080"),
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		TrustedProxyHeader: os.Getenv("TRUSTED_PROXY_HEADER"),
+	}
+	if p, err := strconv.Atoi(c.Port); err != nil || p < 1 || p > 65535 {
+		return c, errors.New("PORT must be a number from 1 to 65535")
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")

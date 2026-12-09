@@ -56,9 +56,11 @@ test:
 	go test ./... -race -count=1
 
 # Database tests against your local Postgres (make db-setup first), as the real roles.
+# The leading @ keeps make from printing the line: it holds database passwords.
 test-integration:
 	@TEST_OWNER_DATABASE_URL="$(MIGRATION_DATABASE_URL)" TEST_SCANNER_DATABASE_URL="$(SCANNER_DATABASE_URL)" \
-		go test -race -count=1 -v ./internal/scanner
+		TEST_NOTIFIER_DATABASE_URL="$(NOTIFIER_DATABASE_URL)" TEST_APP_DATABASE_URL="$(DATABASE_URL)" \
+		go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api

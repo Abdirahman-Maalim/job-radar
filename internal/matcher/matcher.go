@@ -52,7 +52,9 @@ FROM users u
 JOIN user_preferences p ON p.user_id = u.id
 JOIN LATERAL (
 	-- The user's languages without English: nearly every job mentions English.
-	SELECT array_agg(DISTINCT l) AS langs
+	-- coalesce: a user whose only languages were English would get NULL here; '{}'
+	-- says "no languages" plainly (it matches nothing, same as NULL, but not by accident).
+	SELECT coalesce(array_agg(DISTINCT l), '{}') AS langs
 	FROM user_language_pairs lp
 	CROSS JOIN LATERAL unnest(ARRAY[lp.source_lang, lp.target_lang]) AS l
 	WHERE lp.user_id = u.id AND l <> 'en'

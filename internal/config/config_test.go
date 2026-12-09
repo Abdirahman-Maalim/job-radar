@@ -104,3 +104,18 @@ func TestProductionRequiresHTTPSBaseURL(t *testing.T) {
 		t.Fatalf("trailing slash not trimmed: %q", c.Mail.PublicBaseURL)
 	}
 }
+
+func TestPortIsValidated(t *testing.T) {
+	for _, bad := range []string{"http", "0", "65536", "-1", "80a", " 8080"} {
+		setBaseEnv(t)
+		t.Setenv("PORT", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("PORT=%q was accepted", bad)
+		}
+	}
+	setBaseEnv(t)
+	t.Setenv("PORT", "9090")
+	if c, err := Load(); err != nil || c.Port != "9090" {
+		t.Fatalf("PORT=9090: port=%q err=%v", c.Port, err)
+	}
+}
