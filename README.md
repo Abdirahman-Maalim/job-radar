@@ -3,24 +3,56 @@
 [![CI](https://github.com/Abdirahman-Maalim/job-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdirahman-Maalim/job-radar/actions/workflows/ci.yml)
 
 Free job alerts for translators and interpreters in **every language pair**.
-Sign up with up to three language pairs, and job-radar watches company career pages and job boards and emails you matching jobs.
+Sign up with up to three language pairs: job-radar watches company career pages, finds the
+jobs that fit your languages, type of work and work mode, and emails them to you.
 
-> Status: early development. The backend sign-up flow is done; job scanning, matching and the website are next.
+> **Status:** the backend pipeline works end to end: sign-up, scanning, matching, email
+> alerts and one-click unsubscribe. Next: more job sources, self-service settings, the
+> website, then containers and deployment (k3s on Oracle Cloud, GitOps with ArgoCD).
+
+## How it works
+
+```
+ company career pages            PostgreSQL                         subscribers
+ (6 ATS types)
+  Greenhouse, Lever,   scanner   ┌──────────┐  matcher   ┌───────────┐  notifier
+  Ashby, Workable,   ──────────► │   jobs   │ ─────────► │  matches  │ ──────────► email digest
+  SmartRecruiters,   classifies  └──────────┘  language, └───────────┘  instant/daily/
+  Recruitee          languages &               service,                 weekly, with
+                     service type              work mode                one-click unsubscribe
+```
+
+| Service | What it does |
+|---|---|
+| `cmd/api` | Sign-up with double opt-in, confirm, unsubscribe; daily clean-up of old data |
+| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode), closes jobs that disappear |
+| `cmd/matcher` | Matches open jobs to active subscribers; new subscribers get the last 30 days in two welcome emails |
+| `cmd/notifier` | Emails due matches as a digest, several users at a time; a short lease keeps two copies from emailing the same user at once |
+| `cmd/discover` | Finds which ATS a company uses (careers-page links first, then name guesses) and prints SQL to review |
+| `cmd/migrate` | Database migrations (goose, embedded in the binary) |
 
 ## Tech stack
-- **Go** API (standard library `net/http`, `pgx`, `goose` migrations)
+- **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)
 - **PostgreSQL 17**
-- **GitHub Actions** CI: tests, `govulncheck`, `staticcheck`, `gosec`, `gitleaks`, migration round-trip tests
-- Planned: Docker, k3s on Oracle Cloud, Terraform, Ansible, ArgoCD (GitOps), Cloudflare
+- **GitHub Actions** CI: unit tests, database tests run as each production role, migration
+  round trips, an end-to-end email test with Mailpit, `govulncheck`, `staticcheck`, `gosec`, `gitleaks`; plus CodeQL code scanning
+- Planned: Docker, k3s on Oracle Cloud, Terraform, Ansible, ArgoCD (GitOps), Cloudflare, Prometheus and Grafana
 
 ## Security by design
-- Double opt-in sign-up; confirmation tokens are single-use, expire after 24h, and are stored only as SHA-256 hashes
-- The API connects as a least-privilege database role that cannot create or drop tables (verified in CI)
-- Strict JSON input validation plus database `CHECK` constraints
-- Per-IP and per-email rate limiting; identical responses to prevent account enumeration
-- Security headers, request IDs, no secrets or query strings in logs
-- Pinned tool versions and GitHub Actions pinned to commit SHAs
-- See [docs/security-conventions.md](docs/security-conventions.md) and [SECURITY.md](SECURITY.md)
+- **Least privilege in the database.** Each service connects as its own role, with column-level
+  grants: the scanner can't read users, the matcher can't read emails, the notifier can't read
+  names or language pairs. CI proves each limit.
+- **Double opt-in.** Confirmation tokens are single-use, expire after 24 hours and are stored only
+  as SHA-256 hashes. The confirmation email lists the chosen language pairs, so nobody can
+  quietly subscribe someone else to alerts they didn't choose.
+- **One-click unsubscribe** (RFC 8058) with HMAC-signed links.
+- **SSRF protection.** Outbound requests can only reach public IPs on ports 80 and 443;
+  ATS slugs and websites are validated before any request.
+- **Data minimization.** Unconfirmed sign-ups, used tokens and old matches are deleted on a schedule.
+- No secrets or email addresses in logs; identical responses to prevent account enumeration;
+  per-IP rate limits; security headers; strict JSON input validation plus database `CHECK` constraints.
+- Pinned tool versions, and GitHub Actions pinned to commit SHAs.
+- See [docs/security-conventions.md](docs/security-conventions.md) and [SECURITY.md](SECURITY.md).
 
 ## Run locally
 Requires Go, Docker and make.
@@ -28,20 +60,32 @@ Requires Go, Docker and make.
 ```bash
 cp .env.example .env        # then set your own passwords (openssl rand -hex 16)
 make db-up mail-up          # Postgres + Mailpit (local fake mail inbox on :8025)
-make db-setup               # migrations + least-privilege app role
+make db-setup               # migrations + least-privilege roles
+make db-seed                # starter companies
 make run                    # API on :8080
+```
+
+Then, in another terminal:
+```bash
+make scan                   # read every company's job board
+make match                  # match jobs to confirmed subscribers
+make notify                 # send the due emails (see them at localhost:8025)
 ```
 
 | Command | What it does |
 |---|---|
 | `make test` | Unit tests with the race detector |
+| `make test-integration` | Database tests against your local Postgres, as the real roles |
 | `make sec` | Vulnerability, lint, security and secret scans |
-| `make db-status` | Shows applied migrations |
+| `make discover` | Find ATS boards for the companies in `db/seed/watchlist.txt` |
+| `make reclassify` | Re-run the classifier over stored jobs after improving its rules |
+| `make db-status` | Show applied migrations |
 
 ## API
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/healthz` | Liveness: the process is up |
 | GET | `/readyz` | Readiness: the database is reachable |
-| POST | `/api/signup` | Register; sends a confirmation email |
+| POST | `/api/signup` | Register; sends a confirmation email listing the chosen pairs |
 | POST | `/api/confirm` | Confirm with the emailed token |
+| POST | `/api/unsubscribe` | One-click unsubscribe with a signed token |

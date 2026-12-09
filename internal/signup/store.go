@@ -54,7 +54,16 @@ func (s *Store) Create(ctx context.Context, in Request) (string, error) {
 				return err
 			}
 			if recent {
-				return nil // stops anyone using the form to flood an inbox
+				// Stops anyone using the form to flood an inbox. Nothing changes either,
+				// so the link already sent still confirms exactly what its email listed.
+				return nil
+			}
+			// Not confirmed yet (or unsubscribed): the newest form is what they want, so it
+			// replaces the old name and preferences. The new confirmation email lists them,
+			// so if someone else submitted this address, its owner sees exactly what the
+			// link would turn on before clicking.
+			if err := replacePreferences(ctx, tx, userID, in); err != nil {
+				return err
 			}
 			// Only the newest link should work.
 			if _, err := tx.Exec(ctx, `
@@ -82,6 +91,21 @@ func (s *Store) Create(ctx context.Context, in Request) (string, error) {
 		return "", fmt.Errorf("signup: create: %w", err)
 	}
 	return raw, nil
+}
+
+func replacePreferences(ctx context.Context, tx pgx.Tx, userID string, in Request) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE users SET name = $2, consent_version = $3, consented_at = now(), updated_at = now()
+		WHERE id = $1`, userID, in.Name, ConsentVersion); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM user_language_pairs WHERE user_id = $1`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM user_preferences WHERE user_id = $1`, userID); err != nil {
+		return err
+	}
+	return insertPreferences(ctx, tx, userID, in)
 }
 
 func insertPreferences(ctx context.Context, tx pgx.Tx, userID string, in Request) error {

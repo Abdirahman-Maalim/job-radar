@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
@@ -39,7 +40,7 @@ func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if raw != "" {
-		h.sendConfirmation(in.Email, raw)
+		h.sendConfirmation(in, raw)
 	}
 	// Identical answer for new and existing emails, so nobody can check who is registered.
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"status": "check_your_email"})
@@ -66,18 +67,38 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 
 // sendConfirmation emails the link in the background, so the response time doesn't reveal
 // whether an email was sent. The token never goes into logs. The user's name is left out
-// so nobody can put text into our emails to phish other people.
-func (h *Handler) sendConfirmation(to, raw string) {
+// so nobody can put text into our emails to phish other people; the summary holds only
+// validated codes (language pairs, service types), never free text.
+func (h *Handler) sendConfirmation(in Request, raw string) {
 	link := h.BaseURL + "/confirm#token=" + raw
-	body := "Please confirm your job alerts by opening this link within 24 hours:\n\n" +
-		link + "\n\n" +
-		"If you didn't sign up, ignore this email. Nothing will be sent to you.\n"
+	body := ConfirmationBody(in, link)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		msg := mail.Message{To: to, Subject: "Confirm your job alerts", Body: body}
+		msg := mail.Message{To: in.Email, Subject: "Confirm your job alerts", Body: body}
 		if err := h.Mailer.Send(ctx, msg); err != nil {
 			h.Logger.Error("confirmation email failed", "err", err)
 		}
 	}()
+}
+
+// ConfirmationBody tells the reader exactly what the link will turn on.
+func ConfirmationBody(in Request, link string) string {
+	var b strings.Builder
+	b.WriteString("Please confirm your job alerts by opening this link within 24 hours:\n\n")
+	b.WriteString(link + "\n\n")
+	b.WriteString("You asked for alerts for:\n")
+	pairs := make([]string, len(in.LanguagePairs))
+	for i, p := range in.LanguagePairs {
+		pairs[i] = strings.ToUpper(p.Source) + " -> " + strings.ToUpper(p.Target)
+	}
+	b.WriteString("  Language pairs: " + strings.Join(pairs, ", ") + "\n")
+	services := make([]string, len(in.ServiceTypes))
+	for i, s := range in.ServiceTypes {
+		services[i] = strings.ReplaceAll(s, "_", " ")
+	}
+	b.WriteString("  Work: " + strings.Join(services, ", ") + "\n\n")
+	b.WriteString("If these are not what you chose, or you didn't sign up, ignore this email.\n")
+	b.WriteString("Nothing will be sent to you.\n")
+	return b.String()
 }
