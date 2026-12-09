@@ -134,6 +134,11 @@ jobs:
             fi
           done
           echo "OK: jobradar_scanner cannot read any user data"
+      - name: Scanner keeps every posting and refreshes edited jobs
+        env:
+          TEST_OWNER_DATABASE_URL: postgres://jobradar:ci-throwaway-owner@localhost:5432/jobradar?sslmode=disable
+          TEST_SCANNER_DATABASE_URL: postgres://jobradar_scanner:ci-throwaway-scanner@localhost:5432/jobradar?sslmode=disable
+        run: go test -race -count=1 -v ./internal/scanner
       - name: Matcher creates exactly the right matches, once
         env:
           MATCHER_DATABASE_URL: postgres://jobradar_matcher:ci-throwaway-matcher@localhost:5432/jobradar?sslmode=disable

@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets
+.PHONY: run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -54,6 +54,11 @@ run:
 
 test:
 	go test ./... -race -count=1
+
+# Database tests against your local Postgres (make db-setup first), as the real roles.
+test-integration:
+	@TEST_OWNER_DATABASE_URL="$(MIGRATION_DATABASE_URL)" TEST_SCANNER_DATABASE_URL="$(SCANNER_DATABASE_URL)" \
+		go test -race -count=1 -v ./internal/scanner
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
