@@ -36,32 +36,42 @@ func (s *Store) ActiveCompanies(ctx context.Context, ats []string) ([]Company, e
 }
 
 // SaveJobs stores one company's complete, successful scan and closes jobs that disappeared.
+// A job is one posting on one source, (source, external_id): a new posting is added, and
+// a known one gets its current title, link, text and classification, so an employer's
+// edits reach the next alert. Two postings with the same title and place are two jobs.
 func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added, closed int, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		added, closed = 0, 0
 		for _, j := range list {
-			// DO NOTHING skips both kinds of duplicate: same posting (source, external_id)
-			// and the same job seen on another source (fingerprint).
-			tag, err := tx.Exec(ctx, `
+			// xmax = 0 only on a row this statement inserted, so it tells new from updated.
+			var inserted bool
+			if err := tx.QueryRow(ctx, `
 				INSERT INTO jobs (company_id, company_name, source, external_id, url, title,
 				                  location, description, fingerprint, work_mode, posted_at,
 				                  languages, service_types)
 				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11, $12, $13)
-				ON CONFLICT DO NOTHING`,
+				ON CONFLICT (source, external_id) DO UPDATE SET
+					company_id    = EXCLUDED.company_id,
+					company_name  = EXCLUDED.company_name,
+					url           = EXCLUDED.url,
+					title         = EXCLUDED.title,
+					location      = EXCLUDED.location,
+					description   = EXCLUDED.description,
+					fingerprint   = EXCLUDED.fingerprint,
+					work_mode     = EXCLUDED.work_mode,
+					posted_at     = coalesce(EXCLUDED.posted_at, jobs.posted_at),
+					languages     = EXCLUDED.languages,
+					service_types = EXCLUDED.service_types,
+					last_seen_at  = now(),
+					closed_at     = NULL
+				RETURNING xmax = 0`,
 				c.ID, j.CompanyName, j.Source, j.ExternalID, j.URL, j.Title,
 				j.Location, j.Description, j.Fingerprint(), j.WorkMode, j.PostedAt,
-				nonNil(j.Languages), nonNil(j.ServiceTypes))
-			if err != nil {
+				nonNil(j.Languages), nonNil(j.ServiceTypes)).Scan(&inserted); err != nil {
 				return err
 			}
-			if tag.RowsAffected() == 1 {
+			if inserted {
 				added++
-				continue
-			}
-			if _, err := tx.Exec(ctx, `
-				UPDATE jobs SET last_seen_at = now(), closed_at = NULL
-				WHERE source = $1 AND external_id = $2`, j.Source, j.ExternalID); err != nil {
-				return err
 			}
 		}
 		// now() is fixed for the whole transaction, so every job seen above has
