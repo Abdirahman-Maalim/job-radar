@@ -9,3 +9,18 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('TELUS Digital', 'ashby', 't
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Smartling', 'greenhouse', 'smartling') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('ElaN Languages', 'recruitee', 'elan') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Pixelogic Media', 'workable', 'pixelogicmedia') ON CONFLICT (ats, ats_slug) DO NOTHING;
+-- 2026-12-09: Lilt was found through its careers-page link. The Workable boards below
+-- were confirmed by the board's own registered company name; they had no open jobs that
+-- day, which is why discovery (which needs at least one job to trust a guess) skipped
+-- them. The scanner now checks them every hour.
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Lilt', 'ashby', 'lilt-corporate') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Acolad', 'workable', 'acolad') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Ad Astra', 'workable', 'adastra') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Akorbi', 'workable', 'akorbi') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Capita Translation and Interpreting', 'workable', 'capita-translation-and-interpreting') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Gengo', 'workable', 'gengo') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Linguistica International', 'workable', 'linguisticainternational') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Lionbridge', 'workable', 'lionbridge') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('ProTranslating', 'workable', 'protranslating') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('TransPerfect', 'workable', 'transperfect') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Word360', 'workable', 'word360') ON CONFLICT (ats, ats_slug) DO NOTHING;
