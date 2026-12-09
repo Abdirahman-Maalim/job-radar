@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -27,10 +28,10 @@ type Source interface {
 
 var (
 	ErrBadSlug = errors.New("invalid company slug")
-	// ErrNotJSON means the server answered 200 with something other than the expected
-	// JSON, such as a marketing page that an unknown subdomain redirects to. Discovery
-	// treats it as "no board here"; for a known company it is reported like any error.
-	ErrNotJSON = errors.New("response is not the expected JSON")
+	// ErrUnexpectedBody means the server answered 200 with something other than the
+	// expected JSON or XML, such as a marketing page that an unknown subdomain redirects
+	// to. Discovery treats it as "no board here"; for a known company it is an error.
+	ErrUnexpectedBody = errors.New("response is not the expected JSON or XML")
 	// Slugs go into URL paths, so only plain identifiers are allowed (no "/", "..", "?" or "@").
 	slugRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 
@@ -136,6 +137,21 @@ func publicOnly(_, address string, _ syscall.RawConn) error {
 
 // GetJSON fetches rawURL and decodes its JSON body into dst, retrying on 429 and 5xx.
 func (c *Client) GetJSON(ctx context.Context, rawURL string, dst any) error {
+	return c.get(ctx, rawURL, dst, "application/json", func(r io.Reader, v any) error {
+		return json.NewDecoder(r).Decode(v)
+	})
+}
+
+// GetXML is GetJSON for XML feeds (Personio, Teamtailor). encoding/xml never fetches
+// external entities or DTDs, so a hostile feed can't make us read files or URLs (XXE),
+// and the body is size-limited like every other response.
+func (c *Client) GetXML(ctx context.Context, rawURL string, dst any) error {
+	return c.get(ctx, rawURL, dst, "application/xml, text/xml, application/rss+xml", func(r io.Reader, v any) error {
+		return xml.NewDecoder(r).Decode(v)
+	})
+}
+
+func (c *Client) get(ctx context.Context, rawURL string, dst any, accept string, decode func(io.Reader, any) error) error {
 	var lastErr error
 	for attempt := 0; attempt < c.Attempts; attempt++ {
 		if attempt > 0 {
@@ -151,7 +167,7 @@ func (c *Client) GetJSON(ctx context.Context, rawURL string, dst any) error {
 			case <-time.After(wait):
 			}
 		}
-		retry, err := c.getOnce(ctx, rawURL, dst)
+		retry, err := c.getOnce(ctx, rawURL, dst, accept, decode)
 		if err == nil {
 			return nil
 		}
@@ -163,13 +179,13 @@ func (c *Client) GetJSON(ctx context.Context, rawURL string, dst any) error {
 	return lastErr
 }
 
-func (c *Client) getOnce(ctx context.Context, rawURL string, dst any) (retry bool, err error) {
+func (c *Client) getOnce(ctx context.Context, rawURL string, dst any, accept string, decode func(io.Reader, any) error) (retry bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return false, err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -184,8 +200,8 @@ func (c *Client) getOnce(ctx context.Context, rawURL string, dst any) (retry boo
 	case resp.StatusCode != http.StatusOK:
 		return false, &StatusError{Code: resp.StatusCode}
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, c.MaxBody)).Decode(dst); err != nil {
-		return false, fmt.Errorf("%w: %v", ErrNotJSON, err)
+	if err := decode(io.LimitReader(resp.Body, c.MaxBody), dst); err != nil {
+		return false, fmt.Errorf("%w: %v", ErrUnexpectedBody, err)
 	}
 	return false, nil
 }

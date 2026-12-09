@@ -66,12 +66,14 @@ func TestFindLinks(t *testing.T) {
 		<a href="https://jobs.smartrecruiters.com/AcmeSR/123">x</a>
 		<a href="https://acme-b.breezy.hr/p/abc">x</a>
 		<a href="https://acme-hr.bamboohr.com/careers/41">x</a>
+		<a href="https://acme-tt.teamtailor.com/jobs/123-translator">x</a>
+		<a href="https://acme-p.jobs.personio.com/job/42">x</a>
 		<a href="https://apply.workable.com/api/v1/widget">ignored</a>
 		<a href="https://boards.greenhouse.io/acme">duplicate</a>`
 	want := []Hit{
 		{"greenhouse", "acme"}, {"greenhouse", "acme2"}, {"lever", "acme-lever"}, {"ashby", "AcmeAshby"},
 		{"workable", "acme-w"}, {"recruitee", "acme-r"}, {"smartrecruiters", "AcmeSR"},
-		{"breezy", "acme-b"}, {"bamboohr", "acme-hr"},
+		{"breezy", "acme-b"}, {"bamboohr", "acme-hr"}, {"teamtailor", "acme-tt"}, {"personio", "acme-p"},
 	}
 	if got := FindLinks(page); !slices.Equal(got, want) {
 		t.Fatalf("FindLinks =\n%v\nwant\n%v", got, want)
@@ -177,7 +179,7 @@ func TestNoBoard(t *testing.T) {
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 404}):                      true,
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 410}):                      true,
 		fmt.Errorf("x: %w", sources.ErrBadSlug):                                   true,
-		fmt.Errorf("x: %w: %v", sources.ErrNotJSON, "invalid character"):          true,
+		fmt.Errorf("x: %w: %v", sources.ErrUnexpectedBody, "invalid character"):   true,
 		fmt.Errorf("x: %w", &net.DNSError{Err: "no such host", IsNotFound: true}): true,
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 429}):                      false,
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 503}):                      false,

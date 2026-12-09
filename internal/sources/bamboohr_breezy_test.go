@@ -81,12 +81,12 @@ func TestSubdomainSourcesRejectBadSlugs(t *testing.T) {
 	}
 }
 
-func TestNotJSONIsReportedAsSuch(t *testing.T) {
-	// An unknown subdomain can answer 200 with a web page; that must be ErrNotJSON.
+func TestUnexpectedBodyIsReportedAsSuch(t *testing.T) {
+	// An unknown subdomain can answer 200 with a web page; that must be ErrUnexpectedBody.
 	srv := fakeAPI(t, "/json", `<!doctype html><html><body>Hire better</body></html>`)
 	_, err := Breezy{Client: testClient(), BaseURL: srv.URL}.Fetch(context.Background(), "Acme", "nobody")
-	if !errors.Is(err, ErrNotJSON) {
-		t.Fatalf("err = %v, want ErrNotJSON", err)
+	if !errors.Is(err, ErrUnexpectedBody) {
+		t.Fatalf("err = %v, want ErrUnexpectedBody", err)
 	}
 }
 

@@ -22,7 +22,8 @@ import (
 )
 
 // Order in which name guesses are tried on each ATS.
-var Order = []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "breezy", "bamboohr"}
+var Order = []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "breezy", "bamboohr",
+	"teamtailor", "personio"}
 
 // How the result was found. Name guesses can hit a different company with the same
 // name, so they must be reviewed by a person before going into the seed data.
@@ -228,8 +229,8 @@ func (f *Finder) count(ctx context.Context, company, ats, slug string) (n int, s
 
 // noBoard reports whether err clearly means "this company has no board here".
 func noBoard(err error) bool {
-	// ErrNotJSON: an unknown subdomain that answers with a web page instead of the API.
-	if errors.Is(err, sources.ErrBadSlug) || errors.Is(err, sources.ErrNotJSON) {
+	// ErrUnexpectedBody: an unknown subdomain that answers with a web page instead of the API.
+	if errors.Is(err, sources.ErrBadSlug) || errors.Is(err, sources.ErrUnexpectedBody) {
 		return true
 	}
 	var se *sources.StatusError
@@ -273,6 +274,8 @@ var linkPatterns = []struct {
 	{"smartrecruiters", regexp.MustCompile(`(?i)(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9_-]+)`)},
 	{"breezy", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.breezy\.hr`)},
 	{"bamboohr", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.bamboohr\.com`)},
+	{"teamtailor", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.teamtailor\.com`)},
+	{"personio", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.jobs\.personio\.(?:de|com)`)},
 }
 
 // Path parts that appear right after an ATS host but are not company slugs.
@@ -359,6 +362,10 @@ func BoardURL(ats, slug string) string {
 		return "https://" + strings.ToLower(slug) + ".breezy.hr"
 	case "bamboohr":
 		return "https://" + strings.ToLower(slug) + ".bamboohr.com/careers"
+	case "teamtailor":
+		return "https://" + strings.ToLower(slug) + ".teamtailor.com/jobs"
+	case "personio":
+		return "https://" + strings.ToLower(slug) + ".jobs.personio.de"
 	}
 	return ""
 }
