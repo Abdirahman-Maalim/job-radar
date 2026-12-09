@@ -15,7 +15,6 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('Pixelogic Media', 'workable
 -- them. The scanner now checks them every hour.
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Lilt', 'ashby', 'lilt-corporate') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Acolad', 'workable', 'acolad') ON CONFLICT (ats, ats_slug) DO NOTHING;
-INSERT INTO companies (name, ats, ats_slug) VALUES ('Ad Astra', 'workable', 'adastra') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Akorbi', 'workable', 'akorbi') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Capita Translation and Interpreting', 'workable', 'capita-translation-and-interpreting') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Gengo', 'workable', 'gengo') ON CONFLICT (ats, ats_slug) DO NOTHING;
@@ -30,3 +29,17 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('Day Translations', 'bambooh
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Linguava Interpreters', 'bamboohr', 'linguava') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('CLEAR Global', 'bamboohr', 'clear') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Jeenie', 'breezy', 'jeenie') ON CONFLICT (ats, ats_slug) DO NOTHING;
+-- 2026-12-09, after Teamtailor and Personio (step 6b-3): discovery with 10 ATS types,
+-- each name guess checked against the board's job titles or registered company name.
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Argos Multilingual', 'bamboohr', 'argosmultilingual') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Acclaro', 'bamboohr', 'acclaro') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Datamundi', 'bamboohr', 'datamundi') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Supertext', 'personio', 'supertext') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Lingsoft', 'teamtailor', 'lingsoft') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Plint', 'teamtailor', 'plint') ON CONFLICT (ats, ats_slug) DO NOTHING;
+
+-- Removed: workable/adastra is Adastra (data consulting), not Ad Astra (interpreting).
+-- The names differ by one space; it was added on the name match alone. Its jobs go
+-- first, so none are left behind without a company to close them. Safe to re-run.
+DELETE FROM jobs WHERE company_id IN (SELECT id FROM companies WHERE ats = 'workable' AND ats_slug = 'adastra');
+DELETE FROM companies WHERE ats = 'workable' AND ats_slug = 'adastra';
