@@ -29,17 +29,26 @@ db-seed:
 	@if [ -f db/seed/discovered.sql ]; then \
 		docker exec -i jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/seed/discovered.sql; fi
 
+# Discovery output lives in .cache/ (git-ignored), not /tmp, so a reboot can't wipe a
+# finished run. Progress: tail -f .cache/discover/discover.log
+DISCOVER_DIR := .cache/discover
+
 # Finds each watch-list company's ATS board; writes SQL to review, never to the database.
 discover:
-	go run ./cmd/discover -in db/seed/watchlist.txt -retry-file /tmp/discover-retry.txt > /tmp/discovered.sql
-	@echo "Review /tmp/discovered.sql, then copy the lines you trust into db/seed/discovered.sql"
-	@echo "Companies that could not be checked: /tmp/discover-retry.txt (make discover-retry)"
+	@mkdir -p $(DISCOVER_DIR)
+	go run ./cmd/discover -in db/seed/watchlist.txt -retry-file $(DISCOVER_DIR)/retry.txt \
+		> $(DISCOVER_DIR)/discovered.sql 2> $(DISCOVER_DIR)/discover.log
+	@grep 'discovery finished' $(DISCOVER_DIR)/discover.log
+	@echo "Review $(DISCOVER_DIR)/discovered.sql, then copy the lines you trust into db/seed/discovered.sql"
 
 # Re-checks only the companies the last run could not check.
 discover-retry:
-	go run ./cmd/discover -in /tmp/discover-retry.txt -retry-file /tmp/discover-retry2.txt > /tmp/discovered-retry.sql
-	@mv /tmp/discover-retry2.txt /tmp/discover-retry.txt
-	@echo "Review /tmp/discovered-retry.sql; still unchecked: /tmp/discover-retry.txt"
+	@test -s $(DISCOVER_DIR)/retry.txt || { echo "Nothing to retry: run make discover first"; exit 1; }
+	go run ./cmd/discover -in $(DISCOVER_DIR)/retry.txt -retry-file $(DISCOVER_DIR)/retry-next.txt \
+		> $(DISCOVER_DIR)/discovered-retry.sql 2> $(DISCOVER_DIR)/discover-retry.log
+	@mv $(DISCOVER_DIR)/retry-next.txt $(DISCOVER_DIR)/retry.txt
+	@grep 'discovery finished' $(DISCOVER_DIR)/discover-retry.log
+	@echo "Review $(DISCOVER_DIR)/discovered-retry.sql; still unchecked: $(DISCOVER_DIR)/retry.txt"
 
 scan:
 	go run ./cmd/scanner -once
