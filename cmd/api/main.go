@@ -17,6 +17,7 @@ import (
 	"github.com/Abdirahman-Maalim/job-radar/internal/db"
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
+	"github.com/Abdirahman-Maalim/job-radar/internal/manage"
 	"github.com/Abdirahman-Maalim/job-radar/internal/signup"
 	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
 )
@@ -64,6 +65,8 @@ func run(logger *slog.Logger) error {
 		Logger:  logger,
 	}
 	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Logger: logger}
+	manageHandler := &manage.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Mailer: signupHandler.Mailer,
+		BaseURL: cfg.Mail.PublicBaseURL, Logger: logger}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
@@ -71,6 +74,11 @@ func run(logger *slog.Logger) error {
 	mux.Handle("POST /api/signup", signupLimiter.Middleware(http.HandlerFunc(signupHandler.Signup)))
 	mux.Handle("POST /api/confirm", tokenLimiter.Middleware(http.HandlerFunc(signupHandler.Confirm)))
 	mux.Handle("POST /api/unsubscribe", tokenLimiter.Middleware(http.HandlerFunc(unsubHandler.Unsubscribe)))
+	// Self-service. Asking for a link sends email, so it shares sign-up's stricter limit.
+	mux.Handle("POST /api/manage/link", signupLimiter.Middleware(http.HandlerFunc(manageHandler.RequestLink)))
+	mux.Handle("GET /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Get)))
+	mux.Handle("PUT /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Update)))
+	mux.Handle("DELETE /api/account", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Delete)))
 
 	handler := httpx.Chain(mux,
 		httpx.RealIP(cfg.TrustedProxyHeader),

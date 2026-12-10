@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
+	"github.com/Abdirahman-Maalim/job-radar/internal/manage"
 	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
 )
 
@@ -124,7 +125,8 @@ func (n *Notifier) notifyUser(ctx context.Context, userID string) (bool, error) 
 		return false, n.release(userID, nil)
 	}
 
-	msg := Digest(email, list, n.BaseURL, unsub.Sign(n.Secret, userID))
+	msg := Digest(email, list, n.BaseURL, unsub.Sign(n.Secret, userID),
+		manage.Sign(n.Secret, userID, time.Now().Add(manage.EmailLinkTTL)))
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	sendErr := n.Mailer.Send(sendCtx, msg)
 	cancel()

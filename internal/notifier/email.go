@@ -10,7 +10,7 @@ import (
 
 // Digest builds one alert email. Job fields come from the internet, so the email is
 // plain text (no HTML that could be injected) and each field is already one line.
-func Digest(to string, list []Job, baseURL, unsubToken string) mail.Message {
+func Digest(to string, list []Job, baseURL, unsubToken, manageToken string) mail.Message {
 	n := len(list)
 	noun := "match"
 	if n != 1 {
@@ -31,6 +31,7 @@ func Digest(to string, list []Job, baseURL, unsubToken string) mail.Message {
 	}
 	b.WriteString("Apply on the company's own site. We never ask you for money or documents.\n\n")
 	b.WriteString("You get these emails because you signed up for job alerts.\n")
+	b.WriteString("Change your languages or alerts, or delete your data: " + baseURL + "/manage#token=" + manageToken + "\n")
 	b.WriteString("Unsubscribe: " + baseURL + "/unsubscribe#token=" + unsubToken + "\n")
 
 	oneClick := baseURL + "/api/unsubscribe?token=" + url.QueryEscape(unsubToken)
