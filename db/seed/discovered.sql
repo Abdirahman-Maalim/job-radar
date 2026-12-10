@@ -43,3 +43,8 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('Plint', 'teamtailor', 'plin
 -- first, so none are left behind without a company to close them. Safe to re-run.
 DELETE FROM jobs WHERE company_id IN (SELECT id FROM companies WHERE ats = 'workable' AND ats_slug = 'adastra');
 DELETE FROM companies WHERE ats = 'workable' AND ats_slug = 'adastra';
+-- Workday and UKG (step 6d), found through the companies' careers-page links, and
+-- LanguageWire's Workable board, linked from its careers page.
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Centific', 'workday', 'centific.wd1.Centific_Global') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Sorenson Communications', 'ukg', 'recruiting2.SOR1001SORE.1fe5e40e-4e0c-4b11-86e3-9a8e1f396263') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('LanguageWire', 'workable', 'languagewire') ON CONFLICT (ats, ats_slug) DO NOTHING;

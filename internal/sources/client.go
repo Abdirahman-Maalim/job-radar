@@ -2,6 +2,7 @@
 package sources
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -100,7 +101,9 @@ func newClient(allowPrivate bool) *Client {
 				return nil
 			},
 		},
-		UserAgent: "job-radar/1.0 (+https://github.com/Abdirahman-Maalim/job-radar)",
+		// The standard bot format, which still names job-radar. A URL in the agent made
+		// Workday answer 429 (tested), so it is left out.
+		UserAgent: "Mozilla/5.0 (compatible; job-radar/1.0)",
 		MaxBody:   10 << 20, // 10 MB
 		Attempts:  3,
 		Backoff:   2 * time.Second,
@@ -137,21 +140,31 @@ func publicOnly(_, address string, _ syscall.RawConn) error {
 
 // GetJSON fetches rawURL and decodes its JSON body into dst, retrying on 429 and 5xx.
 func (c *Client) GetJSON(ctx context.Context, rawURL string, dst any) error {
-	return c.get(ctx, rawURL, dst, "application/json", func(r io.Reader, v any) error {
-		return json.NewDecoder(r).Decode(v)
-	})
+	return c.do(ctx, http.MethodGet, rawURL, nil, dst, "application/json", decodeJSON)
 }
+
+// PostJSON sends body as JSON and decodes the JSON answer into dst, with the same
+// retries as GetJSON. It is only used for read-only searches (Workday, UKG), so
+// repeating a request after a 429 or 5xx can't change anything on the server.
+func (c *Client) PostJSON(ctx context.Context, rawURL string, body, dst any) error {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPost, rawURL, b, dst, "application/json", decodeJSON)
+}
+
+func decodeJSON(r io.Reader, v any) error { return json.NewDecoder(r).Decode(v) }
 
 // GetXML is GetJSON for XML feeds (Personio, Teamtailor). encoding/xml never fetches
 // external entities or DTDs, so a hostile feed can't make us read files or URLs (XXE),
 // and the body is size-limited like every other response.
 func (c *Client) GetXML(ctx context.Context, rawURL string, dst any) error {
-	return c.get(ctx, rawURL, dst, "application/xml, text/xml, application/rss+xml", func(r io.Reader, v any) error {
-		return xml.NewDecoder(r).Decode(v)
-	})
+	return c.do(ctx, http.MethodGet, rawURL, nil, dst, "application/xml, text/xml, application/rss+xml",
+		func(r io.Reader, v any) error { return xml.NewDecoder(r).Decode(v) })
 }
 
-func (c *Client) get(ctx context.Context, rawURL string, dst any, accept string, decode func(io.Reader, any) error) error {
+func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, dst any, accept string, decode func(io.Reader, any) error) error {
 	var lastErr error
 	for attempt := 0; attempt < c.Attempts; attempt++ {
 		if attempt > 0 {
@@ -167,7 +180,7 @@ func (c *Client) get(ctx context.Context, rawURL string, dst any, accept string,
 			case <-time.After(wait):
 			}
 		}
-		retry, err := c.getOnce(ctx, rawURL, dst, accept, decode)
+		retry, err := c.once(ctx, method, rawURL, body, dst, accept, decode)
 		if err == nil {
 			return nil
 		}
@@ -179,13 +192,20 @@ func (c *Client) get(ctx context.Context, rawURL string, dst any, accept string,
 	return lastErr
 }
 
-func (c *Client) getOnce(ctx context.Context, rawURL string, dst any, accept string, decode func(io.Reader, any) error) (retry bool, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+func (c *Client) once(ctx context.Context, method, rawURL string, body []byte, dst any, accept string, decode func(io.Reader, any) error) (retry bool, err error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body) // a fresh reader each attempt, so a retry resends the body
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, rd)
 	if err != nil {
 		return false, err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
 	req.Header.Set("Accept", accept)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {

@@ -58,8 +58,10 @@ func (b BambooHR) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, 
 			mode = "remote"
 		}
 		out = append(out, jobs.Job{
-			Source:      "bamboohr",
-			ExternalID:  string(j.ID),
+			Source: "bamboohr",
+			// BambooHR ids are small per-company numbers ("41"), so two companies share
+			// them; the slug prefix keeps (source, external_id) unique across companies.
+			ExternalID:  strings.ToLower(slug) + ":" + string(j.ID),
 			CompanyName: company,
 			// Links always point at the real host, never at BaseURL.
 			URL:      host + "/careers/" + string(j.ID),

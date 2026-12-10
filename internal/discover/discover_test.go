@@ -68,12 +68,16 @@ func TestFindLinks(t *testing.T) {
 		<a href="https://acme-hr.bamboohr.com/careers/41">x</a>
 		<a href="https://acme-tt.teamtailor.com/jobs/123-translator">x</a>
 		<a href="https://acme-p.jobs.personio.com/job/42">x</a>
+		<a href="https://centific.wd1.myworkdayjobs.com/en-US/Centific_Global/job/x">x</a>
+		<script>fetch("https://centific.wd1.myworkdayjobs.com/wday/cxs/centific/Centific_Global/jobs")</script>
+		<a href="https://recruiting2.ultipro.com/SOR1001SORE/JobBoard/1fe5e40e-4e0c-4b11-86e3-9a8e1f396263/?q=">x</a>
 		<a href="https://apply.workable.com/api/v1/widget">ignored</a>
 		<a href="https://boards.greenhouse.io/acme">duplicate</a>`
 	want := []Hit{
 		{"greenhouse", "acme"}, {"greenhouse", "acme2"}, {"lever", "acme-lever"}, {"ashby", "AcmeAshby"},
 		{"workable", "acme-w"}, {"recruitee", "acme-r"}, {"smartrecruiters", "AcmeSR"},
 		{"breezy", "acme-b"}, {"bamboohr", "acme-hr"}, {"teamtailor", "acme-tt"}, {"personio", "acme-p"},
+		{"workday", "centific.wd1.Centific_Global"}, {"ukg", "recruiting2.SOR1001SORE.1fe5e40e-4e0c-4b11-86e3-9a8e1f396263"},
 	}
 	if got := FindLinks(page); !slices.Equal(got, want) {
 		t.Fatalf("FindLinks =\n%v\nwant\n%v", got, want)
