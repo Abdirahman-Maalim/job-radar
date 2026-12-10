@@ -13,6 +13,7 @@ import (
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
+	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
 	"github.com/Abdirahman-Maalim/job-radar/internal/signup"
 )
 
@@ -41,6 +42,10 @@ type Preferences struct {
 	City           string                `json:"city"`
 	WorkCountries  []string              `json:"work_countries"`
 	AlertFrequency string                `json:"alert_frequency"`
+	// Read-only: set by the payment provider, never by this request.
+	Plan             string     `json:"plan"` // "free" or "paid"
+	PaidUntil        *time.Time `json:"paid_until,omitempty"`
+	MaxLanguagePairs int        `json:"max_language_pairs"`
 }
 
 var errNoAccess = map[string]string{"error": "this link is invalid or has expired"}
@@ -142,8 +147,18 @@ func (h *Handler) load(ctx context.Context, id string) (Preferences, error) {
 	if err != nil {
 		return p, err
 	}
-	p.LanguagePairs, err = pgx.CollectRows(rows, pgx.RowToStructByPos[signup.LanguagePair])
-	return p, err
+	if p.LanguagePairs, err = pgx.CollectRows(rows, pgx.RowToStructByPos[signup.LanguagePair]); err != nil {
+		return p, err
+	}
+	st, err := plan.Of(ctx, h.Pool, id)
+	if err != nil {
+		return p, err
+	}
+	p.Plan, p.MaxLanguagePairs = st.Name(), st.MaxLanguagePairs()
+	if st.Paid {
+		p.PaidUntil = st.PaidUntil
+	}
+	return p, nil
 }
 
 // Update handles PUT /api/preferences with the same body as sign-up. The email address
@@ -169,6 +184,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Email = current.Email
 	in, errs := signup.Validate(req)
+	if len(errs) == 0 && len(in.LanguagePairs) > current.MaxLanguagePairs {
+		errs = map[string]string{"language_pairs": signup.FreePairsMessage}
+	}
 	if len(errs) > 0 {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"errors": errs})
 		return

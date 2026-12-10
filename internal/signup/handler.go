@@ -3,6 +3,7 @@ package signup
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
+	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
 )
 
 type Mailer interface {
@@ -23,12 +25,20 @@ type Handler struct {
 	Logger  *slog.Logger
 }
 
+// FreePairsMessage explains the free plan's language-pair limit.
+var FreePairsMessage = fmt.Sprintf("the free plan includes up to %d language pairs; upgrade for up to %d",
+	plan.FreeLanguagePairs, plan.PaidLanguagePairs)
+
 func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 	var req Request
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
 	in, errs := Validate(req)
+	// Everyone starts on the free plan; more pairs come with an upgrade.
+	if len(errs) == 0 && len(in.LanguagePairs) > plan.FreeLanguagePairs {
+		errs = map[string]string{"language_pairs": FreePairsMessage}
+	}
 	if len(errs) > 0 {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"errors": errs})
 		return

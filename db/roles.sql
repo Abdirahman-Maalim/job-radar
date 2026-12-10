@@ -65,6 +65,8 @@ GRANT USAGE ON SCHEMA public TO jobradar_matcher;
 GRANT SELECT (id, status, confirmed_at) ON users TO jobradar_matcher;
 GRANT SELECT ON user_preferences, user_language_pairs, jobs TO jobradar_matcher;
 GRANT SELECT (user_id, job_id), INSERT ON job_matches TO jobradar_matcher;
+-- Paid users get instant delivery and more language pairs.
+GRANT SELECT (user_id, paid_until) ON subscriptions TO jobradar_matcher;
 -- ---------------------------------------------------------------------------
 -- Notifier role: needs a user's email to send to, but not their name, tokens or
 -- language pairs. It can only record what was sent.
@@ -86,3 +88,5 @@ GRANT SELECT (id, email, status, last_notified_at, notify_failures, notify_lease
 GRANT SELECT (user_id, alert_frequency) ON user_preferences TO jobradar_notifier;
 GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at) ON jobs TO jobradar_notifier;
 GRANT SELECT, UPDATE (sent_at) ON job_matches TO jobradar_notifier;
+-- Someone who upgrades gets matches that were waiting for the free plan's delay.
+GRANT SELECT (user_id, paid_until) ON subscriptions TO jobradar_notifier;

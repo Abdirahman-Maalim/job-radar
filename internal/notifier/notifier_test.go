@@ -166,3 +166,25 @@ func TestLeasedUserIsSkipped(t *testing.T) {
 		t.Fatalf("ok=%v err=%v sent=%d: a leased user must be skipped", ok, err, len(m.sent))
 	}
 }
+
+func TestUpgradeSkipsTheFreeDelay(t *testing.T) {
+	owner, pool := testPools(t)
+	userID := testUser(t, owner)
+	ctx := context.Background()
+	// The match waits 12 hours for a free user...
+	if _, err := owner.Exec(ctx, `UPDATE job_matches SET deliver_after = now() + interval '12 hours' WHERE user_id = $1`, userID); err != nil {
+		t.Fatal(err)
+	}
+	m := &fakeMailer{}
+	if ok, err := newNotifier(pool, m).notifyUser(ctx, userID); ok || err != nil {
+		t.Fatalf("free user, not yet due: ok=%v err=%v", ok, err)
+	}
+	// ...and goes out at once after an upgrade.
+	if _, err := owner.Exec(ctx, `INSERT INTO subscriptions (user_id, provider, provider_id, status, paid_until)
+		VALUES ($1::uuid, 'manual', $1::text, 'active', now() + interval '30 days')`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := newNotifier(pool, m).notifyUser(ctx, userID); !ok || err != nil || len(m.sent) != 1 {
+		t.Fatalf("after upgrade: ok=%v err=%v sent=%d", ok, err, len(m.sent))
+	}
+}

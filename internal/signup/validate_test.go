@@ -40,8 +40,8 @@ func TestValidateRejects(t *testing.T) {
 		mutate func(*Request)
 		field  string
 	}{
-		{"four language pairs", func(r *Request) {
-			r.LanguagePairs = []LanguagePair{{"en", "so"}, {"en", "sw"}, {"en", "ar"}, {"en", "fr"}}
+		{"seven language pairs", func(r *Request) {
+			r.LanguagePairs = []LanguagePair{{"en", "so"}, {"en", "sw"}, {"en", "ar"}, {"en", "fr"}, {"en", "es"}, {"en", "de"}, {"en", "it"}}
 		}, "language_pairs"},
 		{"same source and target", func(r *Request) { r.LanguagePairs = []LanguagePair{{"so", "so"}} }, "language_pairs"},
 		{"email with display name", func(r *Request) { r.Email = "Bob <bob@example.com>" }, "email"},

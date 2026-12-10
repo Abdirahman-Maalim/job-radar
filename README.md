@@ -3,8 +3,17 @@
 [![CI](https://github.com/Abdirahman-Maalim/job-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdirahman-Maalim/job-radar/actions/workflows/ci.yml)
 
 Free job alerts for translators and interpreters in **every language pair**.
-Sign up with up to three language pairs: job-radar watches company career pages, finds the
+Sign up with your language pairs: job-radar watches company career pages, finds the
 jobs that fit your languages, type of work and work mode, and emails them to you.
+
+| Plan | Price | Language pairs | New jobs arrive |
+|------|-------|----------------|-----------------|
+| Free | $0 | up to 2 | after a delay (`FREE_DELIVERY_DELAY`, 12h in production) |
+| Paid | $5/month or $40/year | up to 6 | at once |
+
+A user is on the paid plan while a row in `subscriptions` has `paid_until` in the future.
+Only the payment provider's signed webhook writes that table, never a user's own request.
+After a paid plan ends, extra pairs stay saved but unused until the user upgrades again.
 
 > **Status:** the backend pipeline works end to end: sign-up, scanning, matching, email
 > alerts and one-click unsubscribe. Next: more job sources, self-service settings, the

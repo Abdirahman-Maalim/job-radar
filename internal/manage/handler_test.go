@@ -200,3 +200,40 @@ func TestNoValidTokenNoAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanLimitsLanguagePairs(t *testing.T) {
+	owner, app := testPools(t)
+	_, id := activeUser(t, owner, app)
+	h := newHandler(app, make(chanMailer, 1))
+	tok := Sign(secret, id, time.Now().Add(time.Hour))
+	three := `{"name":"Tester","service_types":["interpreting"],"work_types":["freelance"],"work_modes":["remote"],
+		"country":"KE","alert_frequency":"instant","consent":true,
+		"language_pairs":[{"source":"en","target":"so"},{"source":"en","target":"ar"},{"source":"en","target":"sw"}]}`
+
+	var p Preferences
+	_ = json.Unmarshal(call(h.Get, "GET", tok, "").Body.Bytes(), &p)
+	if p.Plan != "free" || p.MaxLanguagePairs != 2 || p.PaidUntil != nil {
+		t.Fatalf("new user: %+v", p)
+	}
+	if rec := call(h.Update, "PUT", tok, three); rec.Code != http.StatusBadRequest {
+		t.Fatalf("3 pairs on the free plan: %d %s", rec.Code, rec.Body)
+	}
+
+	// Paid: only a subscription row (written by the payment webhook) makes a user paid.
+	if _, err := owner.Exec(context.Background(), `INSERT INTO subscriptions (user_id, provider, provider_id, status, paid_until)
+		VALUES ($1::uuid, 'manual', $1::text, 'active', now() + interval '30 days')`, id); err != nil {
+		t.Fatal(err)
+	}
+	p = Preferences{}
+	_ = json.Unmarshal(call(h.Get, "GET", tok, "").Body.Bytes(), &p)
+	if p.Plan != "paid" || p.MaxLanguagePairs != 6 || p.PaidUntil == nil {
+		t.Fatalf("paid user: %+v", p)
+	}
+	if rec := call(h.Update, "PUT", tok, three); rec.Code != http.StatusOK {
+		t.Fatalf("3 pairs on the paid plan: %d %s", rec.Code, rec.Body)
+	}
+	// A request can't make itself paid: "plan" in the body is unknown and refused.
+	if rec := call(h.Update, "PUT", tok, strings.Replace(three, `"name"`, `"plan":"paid","name"`, 1)); rec.Code != http.StatusBadRequest {
+		t.Fatalf("plan in the body: %d %s", rec.Code, rec.Body)
+	}
+}
