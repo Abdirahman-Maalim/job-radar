@@ -21,6 +21,10 @@ import (
 	"github.com/Abdirahman-Maalim/job-radar/internal/sources"
 )
 
+// LinkOnly ATS ids can't be guessed from a company name (Workday's "tenant.wd1.site",
+// UKG's tenant code and board UUID), so they are only taken from careers-page links.
+var LinkOnly = []string{"workday", "ukg"}
+
 // Order in which name guesses are tried on each ATS.
 var Order = []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "breezy", "bamboohr",
 	"teamtailor", "personio"}
@@ -118,7 +122,7 @@ var slowerATS = map[string]float64{"workable": 0.5}
 // NewLimits allows perSecond probes per second to each ATS (less for slowerATS).
 func NewLimits(perSecond float64) map[string]*rate.Limiter {
 	out := map[string]*rate.Limiter{}
-	for _, ats := range Order {
+	for _, ats := range append(slices.Clone(Order), LinkOnly...) {
 		r := perSecond
 		if slow, ok := slowerATS[ats]; ok && slow < r {
 			r = slow
@@ -265,21 +269,34 @@ type Hit struct{ ATS, Slug string }
 var linkPatterns = []struct {
 	ats string
 	re  *regexp.Regexp
+	// build turns the submatches into a slug; nil means "the first group is the slug".
+	build func(m []string) string
 }{
-	{"greenhouse", regexp.MustCompile(`(?i)(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([A-Za-z0-9_-]+)`)},
-	{"lever", regexp.MustCompile(`(?i)jobs\.lever\.co/([A-Za-z0-9_.-]+)`)},
-	{"ashby", regexp.MustCompile(`(?i)jobs\.ashbyhq\.com/([A-Za-z0-9_.-]+)`)},
-	{"workable", regexp.MustCompile(`(?i)apply\.workable\.com/([A-Za-z0-9_-]+)`)},
-	{"recruitee", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.recruitee\.com`)},
-	{"smartrecruiters", regexp.MustCompile(`(?i)(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9_-]+)`)},
-	{"breezy", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.breezy\.hr`)},
-	{"bamboohr", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.bamboohr\.com`)},
-	{"teamtailor", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.teamtailor\.com`)},
-	{"personio", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.jobs\.personio\.(?:de|com)`)},
+	{"greenhouse", regexp.MustCompile(`(?i)(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([A-Za-z0-9_-]+)`), nil},
+	{"lever", regexp.MustCompile(`(?i)jobs\.lever\.co/([A-Za-z0-9_.-]+)`), nil},
+	{"ashby", regexp.MustCompile(`(?i)jobs\.ashbyhq\.com/([A-Za-z0-9_.-]+)`), nil},
+	{"workable", regexp.MustCompile(`(?i)apply\.workable\.com/([A-Za-z0-9_-]+)`), nil},
+	{"recruitee", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.recruitee\.com`), nil},
+	{"smartrecruiters", regexp.MustCompile(`(?i)(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9_-]+)`), nil},
+	{"breezy", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.breezy\.hr`), nil},
+	{"bamboohr", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.bamboohr\.com`), nil},
+	{"teamtailor", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.teamtailor\.com`), nil},
+	{"personio", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.jobs\.personio\.(?:de|com)`), nil},
+	// https://centific.wd1.myworkdayjobs.com/en-US/Centific_Global -> centific.wd1.Centific_Global
+	{"workday", regexp.MustCompile(`(?i)//([a-z0-9-]+)\.(wd[0-9]{1,3})\.myworkdayjobs\.com/(?:[a-z]{2}-[a-z]{2}/)?([A-Za-z0-9_-]+)`),
+		func(m []string) string {
+			if strings.EqualFold(m[3], "wday") { // the API path, not a careers site
+				return ""
+			}
+			return strings.ToLower(m[1]) + "." + strings.ToLower(m[2]) + "." + m[3]
+		}},
+	// https://recruiting2.ultipro.com/SOR1001SORE/JobBoard/1fe5e40e-... -> recruiting2.SOR1001SORE.1fe5e40e-...
+	{"ukg", regexp.MustCompile(`(?i)//(recruiting2?)\.ultipro\.com/([A-Za-z0-9]{3,30})/JobBoard/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`),
+		func(m []string) string { return strings.ToLower(m[1]) + "." + m[2] + "." + strings.ToLower(m[3]) }},
 }
 
 // Path parts that appear right after an ATS host but are not company slugs.
-var notSlugs = map[string]bool{"embed": true, "api": true, "www": true, "app": true, "jobs": true,
+var notSlugs = map[string]bool{"embed": true, "api": true, "www": true, "wday": true, "app": true, "jobs": true,
 	"careers": true, "js": true, "v1": true, "widget": true, "static": true, "assets": true, "cdn": true, "j": true}
 
 // FindLinks returns every ATS board linked from a page, in order of appearance per ATS.
@@ -288,6 +305,9 @@ func FindLinks(page string) []Hit {
 	for _, p := range linkPatterns {
 		for _, m := range p.re.FindAllStringSubmatch(page, -1) {
 			slug := strings.Trim(m[1], ".")
+			if p.build != nil {
+				slug = p.build(m)
+			}
 			h := Hit{ATS: p.ats, Slug: slug}
 			if slug == "" || notSlugs[strings.ToLower(slug)] || slices.Contains(out, h) {
 				continue
@@ -366,6 +386,14 @@ func BoardURL(ats, slug string) string {
 		return "https://" + strings.ToLower(slug) + ".teamtailor.com/jobs"
 	case "personio":
 		return "https://" + strings.ToLower(slug) + ".jobs.personio.de"
+	case "workday":
+		if p := strings.SplitN(slug, ".", 3); len(p) == 3 {
+			return "https://" + p[0] + "." + p[1] + ".myworkdayjobs.com/" + p[2]
+		}
+	case "ukg":
+		if p := strings.SplitN(slug, ".", 3); len(p) == 3 {
+			return "https://" + p[0] + ".ultipro.com/" + p[1] + "/JobBoard/" + p[2]
+		}
 	}
 	return ""
 }

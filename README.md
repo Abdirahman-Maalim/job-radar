@@ -14,14 +14,15 @@ jobs that fit your languages, type of work and work mode, and emails them to you
 
 ```
  company career pages            PostgreSQL                         subscribers
- (10 ATS types)
+ (12 careers systems)
   Greenhouse, Lever,   scanner   ┌──────────┐  matcher   ┌───────────┐  notifier
   Ashby, Workable,   ──────────► │   jobs   │ ─────────► │  matches  │ ──────────► email digest
   SmartRecruiters,   classifies  └──────────┘  language, └───────────┘  instant/daily/
   Recruitee, Breezy, languages &               service,                 weekly, with
   BambooHR,          service type              work mode                one-click unsubscribe
   Teamtailor,
-  Personio
+  Personio, Workday,
+  UKG
 ```
 
 | Service | What it does |

@@ -26,11 +26,11 @@ func TestBambooHRFetch(t *testing.T) {
 		t.Fatalf("got %d jobs, want 2 (a row without an id is skipped)", len(got))
 	}
 	j := got[0]
-	if j.Source != "bamboohr" || j.ExternalID != "41" || j.WorkMode != "remote" ||
+	if j.Source != "bamboohr" || j.ExternalID != "acme:41" || j.WorkMode != "remote" ||
 		j.Location != "Columbus, Ohio, United States" || j.URL != "https://acme.bamboohr.com/careers/41" {
 		t.Fatalf("unexpected job: %+v", j)
 	}
-	if got[1].ExternalID != "42" || got[1].WorkMode != "unknown" {
+	if got[1].ExternalID != "acme:42" || got[1].WorkMode != "unknown" {
 		t.Fatalf("unexpected second job: %+v", got[1])
 	}
 }

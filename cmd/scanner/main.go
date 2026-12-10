@@ -83,6 +83,8 @@ func run(logger *slog.Logger) error {
 			"bamboohr":        sources.BambooHR{Client: client},
 			"teamtailor":      sources.Teamtailor{Client: client},
 			"personio":        sources.Personio{Client: client},
+			"workday":         sources.Workday{Client: client},
+			"ukg":             sources.UKG{Client: client},
 		},
 		Logger: logger,
 	}
