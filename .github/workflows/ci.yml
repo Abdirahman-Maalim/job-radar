@@ -140,7 +140,7 @@ jobs:
           TEST_SCANNER_DATABASE_URL: postgres://jobradar_scanner:ci-throwaway-scanner@localhost:5432/jobradar?sslmode=disable
           TEST_NOTIFIER_DATABASE_URL: postgres://jobradar_notifier:ci-throwaway-notifier@localhost:5432/jobradar?sslmode=disable
           TEST_APP_DATABASE_URL: postgres://jobradar_app:ci-throwaway-app@localhost:5432/jobradar?sslmode=disable
-        run: go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup
+        run: go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup ./internal/manage
       - name: Matcher creates exactly the right matches, once
         env:
           MATCHER_DATABASE_URL: postgres://jobradar_matcher:ci-throwaway-matcher@localhost:5432/jobradar?sslmode=disable

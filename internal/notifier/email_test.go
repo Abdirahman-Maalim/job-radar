@@ -15,7 +15,7 @@ func TestDigest(t *testing.T) {
 	msg := Digest("a@example.com", []Job{
 		{ID: "1", Title: "Somali Interpreter", Company: "Acme", Location: "Remote - US", WorkMode: "remote", URL: "https://example.com/1"},
 		{ID: "2", Title: "Swahili Translator", Company: "Beta", WorkMode: "unknown", URL: "https://example.com/2"},
-	}, "https://jobs.example", tok)
+	}, "https://jobs.example", tok, "MANAGE-TOKEN")
 
 	if msg.Subject != "2 new job matches" {
 		t.Errorf("subject = %q", msg.Subject)
@@ -23,6 +23,7 @@ func TestDigest(t *testing.T) {
 	for _, want := range []string{
 		"1. Somali Interpreter", "Acme | Remote - US | remote", "https://example.com/2",
 		"We never ask you for money", "https://jobs.example/unsubscribe#token=" + tok,
+		"delete your data: https://jobs.example/manage#token=MANAGE-TOKEN",
 	} {
 		if !strings.Contains(msg.Body, want) {
 			t.Errorf("body missing %q", want)
@@ -44,7 +45,7 @@ func TestDigest(t *testing.T) {
 }
 
 func TestDigestSingular(t *testing.T) {
-	msg := Digest("a@example.com", []Job{{ID: "1", Title: "T", Company: "C", URL: "https://e.com"}}, "https://x", "t")
+	msg := Digest("a@example.com", []Job{{ID: "1", Title: "T", Company: "C", URL: "https://e.com"}}, "https://x", "t", "m")
 	if msg.Subject != "1 new job match" {
 		t.Errorf("subject = %q", msg.Subject)
 	}

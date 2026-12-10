@@ -62,7 +62,7 @@ func (s *Store) Create(ctx context.Context, in Request) (string, error) {
 			// replaces the old name and preferences. The new confirmation email lists them,
 			// so if someone else submitted this address, its owner sees exactly what the
 			// link would turn on before clicking.
-			if err := replacePreferences(ctx, tx, userID, in); err != nil {
+			if err := ReplacePreferences(ctx, tx, userID, in); err != nil {
 				return err
 			}
 			// Only the newest link should work.
@@ -93,7 +93,9 @@ func (s *Store) Create(ctx context.Context, in Request) (string, error) {
 	return raw, nil
 }
 
-func replacePreferences(ctx context.Context, tx pgx.Tx, userID string, in Request) error {
+// ReplacePreferences overwrites a user's name and preferences with in (already validated).
+// Used by re-signup and by self-service updates.
+func ReplacePreferences(ctx context.Context, tx pgx.Tx, userID string, in Request) error {
 	if _, err := tx.Exec(ctx, `
 		UPDATE users SET name = $2, consent_version = $3, consented_at = now(), updated_at = now()
 		WHERE id = $1`, userID, in.Name, ConsentVersion); err != nil {
