@@ -48,3 +48,4 @@ DELETE FROM companies WHERE ats = 'workable' AND ats_slug = 'adastra';
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Centific', 'workday', 'centific.wd1.Centific_Global') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Sorenson Communications', 'ukg', 'recruiting2.SOR1001SORE.1fe5e40e-4e0c-4b11-86e3-9a8e1f396263') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('LanguageWire', 'workable', 'languagewire') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('LanguageLine Solutions', 'workday', 'languageline.wd5.LLS_Careers') ON CONFLICT (ats, ats_slug) DO NOTHING;
