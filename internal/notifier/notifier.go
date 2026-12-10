@@ -185,7 +185,10 @@ WHERE u.status = 'active'
        OR (p.alert_frequency = 'weekly' AND (u.last_notified_at IS NULL OR u.last_notified_at <= now() - interval '7 days')))
   AND EXISTS (
       SELECT 1 FROM job_matches m JOIN jobs j ON j.id = m.job_id
-      WHERE m.user_id = u.id AND m.sent_at IS NULL AND m.deliver_after <= now() AND j.closed_at IS NULL)
+      WHERE m.user_id = u.id AND m.sent_at IS NULL AND j.closed_at IS NULL
+        AND (m.deliver_after <= now()
+             -- Someone who upgrades gets what was waiting for the free plan's delay.
+             OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = m.user_id AND s.paid_until > now())))
 ORDER BY u.id
 LIMIT $2`
 
@@ -193,6 +196,9 @@ const dueJobsSQL = `
 SELECT j.id, j.title, j.company_name, coalesce(j.location, ''), j.work_mode, j.url
 FROM job_matches m
 JOIN jobs j ON j.id = m.job_id
-WHERE m.user_id = $1 AND m.sent_at IS NULL AND m.deliver_after <= now() AND j.closed_at IS NULL
+WHERE m.user_id = $1 AND m.sent_at IS NULL AND j.closed_at IS NULL
+        AND (m.deliver_after <= now()
+             -- Someone who upgrades gets what was waiting for the free plan's delay.
+             OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = m.user_id AND s.paid_until > now()))
 ORDER BY m.deliver_after DESC
 LIMIT $2`

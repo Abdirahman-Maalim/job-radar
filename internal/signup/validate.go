@@ -9,10 +9,14 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
 )
 
 const (
-	MaxLanguagePairs = 3
+	// MaxLanguagePairs is the most any plan allows; each plan's own limit (2 free, 6 paid)
+	// is checked where the plan is known: sign-up (always free) and self-service.
+	MaxLanguagePairs = plan.PaidLanguagePairs
 	maxWorkCountries = 50
 )
 

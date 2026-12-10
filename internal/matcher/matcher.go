@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
 )
 
 const (
@@ -19,8 +21,8 @@ type Matcher struct {
 	delay time.Duration
 }
 
-// New returns a Matcher. delay postpones delivery (0 = instant). When paid plans
-// arrive, free users get a delay and paid users get 0.
+// New returns a Matcher. delay postpones delivery of new jobs for free-plan users
+// (FREE_DELIVERY_DELAY, 12h in production); paid users always get them at once.
 func New(pool *pgxpool.Pool, delay time.Duration) *Matcher {
 	return &Matcher{pool: pool, delay: delay}
 }
@@ -28,7 +30,8 @@ func New(pool *pgxpool.Pool, delay time.Duration) *Matcher {
 // Run records new matches and returns how many were added. It is safe to run
 // repeatedly: the (user_id, job_id) primary key means each match is created once.
 func (m *Matcher) Run(ctx context.Context) (int64, error) {
-	tag, err := m.pool.Exec(ctx, matchSQL, m.delay.Seconds(), backlog.Seconds(), maxJobAge.Seconds())
+	tag, err := m.pool.Exec(ctx, matchSQL, m.delay.Seconds(), backlog.Seconds(), maxJobAge.Seconds(),
+		plan.FreeLanguagePairs, plan.PaidLanguagePairs)
 	if err != nil {
 		return 0, fmt.Errorf("matcher: %w", err)
 	}
@@ -39,9 +42,10 @@ const matchSQL = `
 INSERT INTO job_matches (user_id, job_id, deliver_after)
 SELECT u.id, j.id,
 	CASE
-		-- New job, posted after the user joined: the normal delay (0 now, 12h for a future free plan).
+		-- New job, posted after the user joined: at once on the paid plan, after the
+		-- free plan's delay otherwise.
 		WHEN j.first_seen_at >= u.confirmed_at
-			THEN j.first_seen_at + make_interval(secs => $1)
+			THEN j.first_seen_at + CASE WHEN pl.paid THEN interval '0' ELSE make_interval(secs => $1) END
 		-- Backlog from the last 15 days: in the welcome email, right away.
 		WHEN j.first_seen_at >= u.confirmed_at - interval '15 days'
 			THEN u.confirmed_at
@@ -50,14 +54,26 @@ SELECT u.id, j.id,
 	END
 FROM users u
 JOIN user_preferences p ON p.user_id = u.id
+CROSS JOIN LATERAL (
+	-- Paid while any subscription runs past now.
+	SELECT coalesce(max(s.paid_until) > now(), false) AS paid
+	FROM subscriptions s WHERE s.user_id = u.id
+) pl
 JOIN LATERAL (
 	-- The user's languages without English: nearly every job mentions English.
 	-- coalesce: a user whose only languages were English would get NULL here; '{}'
 	-- says "no languages" plainly (it matches nothing, same as NULL, but not by accident).
 	SELECT coalesce(array_agg(DISTINCT l), '{}') AS langs
-	FROM user_language_pairs lp
+	FROM (
+		-- The plan's number of pairs, oldest first. After a paid plan ends, the extra
+		-- pairs stay saved but unused, and count again on upgrading.
+		SELECT source_lang, target_lang FROM user_language_pairs
+		WHERE user_id = u.id
+		ORDER BY created_at, id
+		LIMIT CASE WHEN pl.paid THEN $5::int ELSE $4::int END
+	) lp
 	CROSS JOIN LATERAL unnest(ARRAY[lp.source_lang, lp.target_lang]) AS l
-	WHERE lp.user_id = u.id AND l <> 'en'
+	WHERE l <> 'en'
 ) ul ON true
 JOIN jobs j
 	ON  j.closed_at IS NULL
