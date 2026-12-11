@@ -100,6 +100,11 @@ func clientKey(r *http.Request) string {
 // but only when the request comes straight from a loopback or private address — our own
 // proxy, such as cloudflared. From anywhere else the header is ignored: clients can forge it.
 // An empty header name disables this entirely.
+//
+// So nothing else on a private network may reach the API directly: any such client
+// could set the header and pick its own address for the rate limits. In production only
+// the ingress can reach the API (Kubernetes NetworkPolicy), and the ingress overwrites
+// the header with what Cloudflare sent.
 func RealIP(header string) Middleware {
 	return func(next http.Handler) http.Handler {
 		if header == "" {

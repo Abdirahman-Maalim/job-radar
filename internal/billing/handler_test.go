@@ -325,6 +325,24 @@ func TestUnderpaymentIsRecordedButNotGranted(t *testing.T) {
 	}
 }
 
+// A payment on a Paystack plan we don't sell (an old or mistyped one) must be answered
+// with 200, so Paystack doesn't retry it forever, and must not grant anything.
+func TestPaymentOnAnUnknownPlanIsNotRetried(t *testing.T) {
+	owner, h, fake := setup(t)
+	_, id := activeUser(t, owner, h, "KE")
+	ref := "jr-unknown-plan" + strings.ReplaceAll(id[:8], "-", "")
+	fake.addTx(ref, map[string]any{"status": "success", "amount": 65000, "currency": "KES", "channel": "card",
+		"paid_at": time.Now().Format(time.RFC3339), "plan": map[string]string{"plan_code": "PLN_retired99"},
+		"customer": map[string]string{"email": "x@example.com", "customer_code": "CUS_x1"},
+		"metadata": map[string]string{"user_id": id, "interval": "month"}})
+	if rec := webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref)); rec.Code != http.StatusOK {
+		t.Fatalf("unknown plan: %d %s (Paystack would retry)", rec.Code, rec.Body)
+	}
+	if got := paidUntil(t, owner, id); !got.IsZero() {
+		t.Fatalf("unknown plan granted paid time until %v", got)
+	}
+}
+
 func TestCardSubscriptionLifecycle(t *testing.T) {
 	owner, h, fake := setup(t)
 	email, id := activeUser(t, owner, h, "KE")

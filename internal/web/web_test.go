@@ -21,7 +21,7 @@ func testFS(t *testing.T, skip string) fs.FS {
 		b, _ := fs.ReadFile(files, name)
 		m[name] = &fstest.MapFile{Data: b}
 	}
-	for _, name := range []string{"site.css", "icon.svg", "home.js", "confirm.js", "unsubscribe.js", "manage.js"} {
+	for _, name := range []string{"site.css", "icon.svg", "home.js", "confirm.js", "unsubscribe.js", "manage.js", "billing-done.js"} {
 		if name != skip {
 			m["assets/"+name] = &fstest.MapFile{Data: []byte("/* " + name + " */")}
 		}

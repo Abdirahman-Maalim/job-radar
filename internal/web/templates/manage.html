@@ -27,6 +27,7 @@
       <div class="notice notice-warn" id="alerts-off" hidden>
         <h3>Your alerts are off</h3>
         <p>We're not sending you any jobs. Your details are deleted 30 days after you stopped, unless you turn alerts back on.</p>
+        <p class="err err-form" id="alerts-on-error" role="alert"></p>
         <button type="button" class="btn" id="alerts-on">Turn alerts back on</button>
       </div>
     </div>
@@ -76,6 +77,7 @@
     <div class="card danger">
       <h2>Stop or delete</h2>
       <p id="stop-text">Stop all job emails. You can turn them back on from this page within 30 days.</p>
+      <p class="err err-form" id="alerts-stop-error" role="alert"></p>
       <button type="button" class="btn btn-outline" id="alerts-stop">Stop my alerts</button>
       <hr>
       <p>Delete everything we hold about you: your email, name, preferences and the jobs we sent you. This can't be undone.</p>

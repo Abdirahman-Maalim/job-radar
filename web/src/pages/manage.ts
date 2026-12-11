@@ -1,4 +1,4 @@
-import { api, takeHashToken } from "../lib/api";
+import { api, isPaystackURL, takeHashToken } from "../lib/api";
 import { clearErrors, mainData, showErrors } from "../lib/form";
 import { PrefsForm } from "../lib/prefs";
 import { MOBILE_MONEY_COUNTRIES, type Preferences } from "../lib/types";
@@ -120,7 +120,7 @@ function showPlan(p: Preferences): void {
       btn.disabled = true;
       const res = await api<{ url: string }>("POST", "/api/billing/manage", undefined, token);
       btn.disabled = false;
-      if (res.ok && isPaystackPage(res.data.url)) {
+      if (res.ok && isPaystackURL(res.data.url, "manage")) {
         location.assign(res.data.url);
         return;
       }
@@ -129,19 +129,10 @@ function showPlan(p: Preferences): void {
   } else if (p.upgrade_available) {
     // Free: go instant. Paid with M-Pesa (prepaid): add more time before it runs out.
     if (p.plan === "paid") el("upgrade-title").textContent = "Add more time";
-    offerUpgrade(el("upgrade"), token, MOBILE_MONEY_COUNTRIES.includes(p.country));
+    offerUpgrade(el("upgrade"), token, MOBILE_MONEY_COUNTRIES.includes(p.country), p.paid_until ?? "");
   }
 }
 
-/** Paystack's own pages are the only place this page sends anyone for their card. */
-function isPaystackPage(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:" && (u.hostname === "paystack.com" || u.hostname.endsWith(".paystack.com"));
-  } catch {
-    return false;
-  }
-}
 
 function showAlertsSwitch(active: boolean): void {
   const off = el("alerts-off");
@@ -155,11 +146,13 @@ function showAlertsSwitch(active: boolean): void {
       : "Your alerts are off. Turn them back on at the top of this page.";
   };
   const flip = async (want: boolean, btn: HTMLButtonElement) => {
+    const errorBox = el(want ? "alerts-on-error" : "alerts-stop-error");
+    errorBox.textContent = "";
     btn.disabled = true;
     const res = await api("PUT", "/api/alerts", { on: want }, token);
     btn.disabled = false;
     if (res.ok) render(want);
-    else el("delete-error").textContent = res.error.error ?? "Something went wrong. Please try again.";
+    else errorBox.textContent = res.error.error ?? "Something went wrong. Please try again.";
   };
   stop.addEventListener("click", () => void flip(false, stop));
   on.addEventListener("click", () => void flip(true, on));
