@@ -3,6 +3,8 @@
 # links first, which is more reliable than guessing from the name.
 
 # --- Nimdzi 100 (2026), the largest language service providers, in rank order
+# (Websites for companies that had none were added 2026-12-11, so `make discover-links`
+# can read their careers pages. A wrong one only fails quietly.)
 TransPerfect | transperfect.com
 LanguageLine Solutions | languageline.com
 RWS | rws.com
@@ -11,9 +13,9 @@ Sorenson Communications | sorenson.com
 Propio Language Services | propio-ls.com
 Lionbridge | lionbridge.com
 Translate Plus | translateplus.com
-GienTech
+GienTech | gientech.com
 Side | side.inc
-President Translation Service Group International
+President Translation Service Group International | ptsgi.com
 Hogarth Worldwide | hogarth.com
 Welo Global | weloglobal.com
 Centific | centific.com
@@ -26,32 +28,32 @@ Equiti
 DeepL | deepl.com
 Pixelogic Media | pixelogicmedia.com
 Translation Bureau
-VSI
-STAR7
+VSI | vsi.tv
+STAR7 | star7.com
 GTCOM
-Dubbing Brothers
+Dubbing Brothers | dubbing-brothers.com
 Global Talk Group
 GLOBO Language Solutions | helloglobo.com
 Smartling | smartling.com
-Visual Data Media Services
+Visual Data Media Services | visualdata.tv
 Datawords | datawords.com
 thebigword | thebigword.com
 DALS
-TechTrans International
+TechTrans International | ttiinc.com
 Language Services Associates | lsaweb.com
 CQ fluency | cqfluency.com
 Verbit | verbit.ai
 Translated | translated.com
 ElaN Languages | elanlanguages.com
 Argos Multilingual | argosmultilingual.com
-Logos Group
+Logos Group | logos.net
 Verztec | verztec.com
-Sunyu Transphere
+Sunyu Transphere | transphere.com
 LanguageWire | languagewire.com
 Certified Languages International | certifiedlanguages.com
 Phrase | phrase.com
 Piedmont
-Multicultural NSW
+Multicultural NSW | multicultural.nsw.gov.au
 Honyaku Center
 EC Innovations | ecinnovations.com
 Acclaro | acclaro.com
@@ -63,15 +65,15 @@ Lilt | lilt.com
 MotionPoint | motionpoint.com
 ZOO Digital Group | zoodigital.com
 Ai-Media | ai-media.tv
-Språkservice Sverige
+Språkservice Sverige | sprakservice.se
 XTM International | xtm.cloud
 ONCALL Language Services
 Linguava Interpreters | linguava.com
-DigitalTolk
-Hanna Interpreting Services
-TIS National
+DigitalTolk | digitaltolk.se
+Hanna Interpreting Services | hannainterpreting.com
+TIS National | tisnational.gov.au
 Weglot | weglot.com
-Transvoice
+Transvoice | transvoice.se
 Plint
 Yamagata
 Spark Brighter Thinking
@@ -79,30 +81,30 @@ Akagane
 Alpha CRC | alphacrc.com
 MarsHub
 Difuze
-Rozetta
+Rozetta | rozetta.jp
 Datamundi
 Traductions Serge Bélair
-SWISS TXT
+SWISS TXT | swisstxt.ch
 Glodom Language Solutions
 BLEND | getblend.com
-Versacom
+Versacom | versacom.ca
 CRESTEC Localization
-Janus Worldwide
-Straker Translations
-Skrivanek
+Janus Worldwide | janusww.com
+Straker Translations | straker.ai
+Skrivanek | skrivanek.com
 Language Network
-Transline Gruppe
+Transline Gruppe | transline.de
 MasterWord Services | masterword.com
 LanguageLoop
-Effectiff
-Tarjama AI
+Effectiff | effectiff.com
+Tarjama AI | tarjama.com
 Translations in Motion
 Lingsoft Group
-t'works
+t'works | t-works.eu
 Supertext
-Systran
-Kothes GmbH
-Hansem Global
+Systran | systran.net
+Kothes GmbH | kothes.com
+Hansem Global | hansem.com
 
 # --- Interpreting and translation companies from the earlier Python watch list
 CyraCom | cyracom.com

@@ -28,8 +28,29 @@ type Board interface {
 	Every() time.Duration
 }
 
-// BoardQueries are the searches each board scan runs: one request each.
+// BoardQueries are the searches every board scan runs: one request each.
 var BoardQueries = []string{"interpreter", "translator", "transcription", "localization"}
+
+// localQueries are added in countries where most ads are in another language: an English
+// search on Jooble Germany misses "Dolmetscher". The classifier knows these words too.
+var localQueries = map[string][]string{
+	"de": {"Dolmetscher", "Übersetzer"},
+	"at": {"Dolmetscher", "Übersetzer"},
+	"ch": {"Dolmetscher", "Übersetzer"},
+	"fr": {"interprète", "traducteur"},
+	"be": {"tolk", "interprète"},
+	"nl": {"tolk", "vertaler"},
+	"es": {"intérprete", "traductor"},
+	"it": {"interprete", "traduttore"},
+	"pt": {"intérprete", "tradutor"},
+	"se": {"tolk", "översättare"},
+	"pl": {"tłumacz"},
+}
+
+// queriesFor is the searches for one country: the English ones, then its own words.
+func queriesFor(country string) []string {
+	return append(append([]string{}, BoardQueries...), localQueries[country]...)
+}
 
 var (
 	countrySlugRe = regexp.MustCompile(`^[a-z]{2}$`)
@@ -88,7 +109,7 @@ func (b Jooble) Fetch(ctx context.Context, _, country string) ([]jobs.Job, error
 	}
 	byID := map[string]jobs.Job{}
 	var order []string
-	for _, q := range BoardQueries {
+	for _, q := range queriesFor(country) {
 		var body struct {
 			Jobs []struct {
 				ID       json64 `json:"id"`
@@ -174,7 +195,7 @@ func (b Adzuna) Fetch(ctx context.Context, _, country string) ([]jobs.Job, error
 	}
 	byID := map[string]jobs.Job{}
 	var order []string
-	for _, q := range BoardQueries {
+	for _, q := range queriesFor(country) {
 		var body struct {
 			Results []struct {
 				ID          string `json:"id"`

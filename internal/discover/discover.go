@@ -56,6 +56,9 @@ type Result struct {
 	Slug    string
 	Jobs    int
 	Via     string
+	// Unsupported names careers systems linked from the company's pages that we can't
+	// read yet ("icims", "taleo"): the report that decides which source to add next.
+	Unsupported []string
 }
 
 // PageGetter fetches a web page; *sources.Client is the real one.
@@ -76,6 +79,9 @@ type Finder struct {
 	// answers in a row (0 = never). An API that keeps saying 429 has blocked us for a
 	// while; waiting on every remaining guess only makes the run take hours.
 	PauseAfter int
+	// LinksOnly skips the name guesses: only careers-page links are followed. Fast, for
+	// re-checking a list after its websites were filled in.
+	LinksOnly bool
 	// OnPause, if set, is told once when an ATS is paused.
 	OnPause func(ats string)
 
@@ -147,6 +153,7 @@ var hostRe = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-
 // that is certain (NotFound) or whether some probes could not be completed (Unsure).
 func (f *Finder) Find(ctx context.Context, c Company) (Result, Status) {
 	var res Result
+	var unsupported []string
 	unsure := false
 	tried := map[string]bool{}
 	try := func(ats, slug, via string) bool {
@@ -180,7 +187,19 @@ func (f *Finder) Find(ctx context.Context, c Company) (Result, Status) {
 					return res, Found
 				}
 			}
+			for _, name := range FindUnsupported(page) {
+				if !slices.Contains(unsupported, name) {
+					unsupported = append(unsupported, name)
+				}
+			}
 		}
+	}
+	notFound := Result{Company: c, Unsupported: unsupported}
+	if f.LinksOnly {
+		if unsure {
+			return notFound, Unsure
+		}
+		return notFound, NotFound
 	}
 	for _, slug := range Candidates(c.Name, c.Website) {
 		for _, ats := range Order {
@@ -193,9 +212,9 @@ func (f *Finder) Find(ctx context.Context, c Company) (Result, Status) {
 		}
 	}
 	if unsure {
-		return Result{}, Unsure
+		return notFound, Unsure
 	}
-	return Result{}, NotFound
+	return notFound, NotFound
 }
 
 // count returns how many jobs the ATS lists for slug. sure is false when the answer
@@ -293,6 +312,50 @@ var linkPatterns = []struct {
 	// https://recruiting2.ultipro.com/SOR1001SORE/JobBoard/1fe5e40e-... -> recruiting2.SOR1001SORE.1fe5e40e-...
 	{"ukg", regexp.MustCompile(`(?i)//(recruiting2?)\.ultipro\.com/([A-Za-z0-9]{3,30})/JobBoard/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`),
 		func(m []string) string { return strings.ToLower(m[1]) + "." + m[2] + "." + strings.ToLower(m[3]) }},
+}
+
+// Careers systems we can't read yet. Only their names are reported (not slugs): adding
+// one is a new source, decided by how many companies use it.
+var unsupportedPatterns = []struct {
+	name string
+	re   *regexp.Regexp
+}{
+	{"icims", regexp.MustCompile(`(?i)[a-z0-9-]+\.icims\.com`)},
+	{"jobvite", regexp.MustCompile(`(?i)jobs\.jobvite\.com/`)},
+	{"taleo", regexp.MustCompile(`(?i)[a-z0-9-]+\.taleo\.net`)},
+	{"successfactors", regexp.MustCompile(`(?i)(?:successfactors\.(?:com|eu)|jobs\.sap\.com|career[0-9]*\.sapsf\.)`)},
+	{"oracle", regexp.MustCompile(`(?i)\.oraclecloud\.com/hcmUI`)},
+	{"dayforce", regexp.MustCompile(`(?i)dayforcehcm\.com`)},
+	{"jazzhr", regexp.MustCompile(`(?i)[a-z0-9-]+\.applytojob\.com`)},
+	{"rippling", regexp.MustCompile(`(?i)ats\.rippling\.com`)},
+	{"pinpoint", regexp.MustCompile(`(?i)[a-z0-9-]+\.pinpointhq\.com`)},
+	{"comeet", regexp.MustCompile(`(?i)comeet\.(?:co|com)/jobs`)},
+	{"zoho", regexp.MustCompile(`(?i)zohorecruit\.(?:com|eu|in)`)},
+	{"paylocity", regexp.MustCompile(`(?i)recruiting\.paylocity\.com`)},
+	{"adp", regexp.MustCompile(`(?i)workforcenow\.adp\.com`)},
+	{"jobylon", regexp.MustCompile(`(?i)jobylon\.com`)},
+	{"softgarden", regexp.MustCompile(`(?i)softgarden\.io`)},
+	{"dvinci", regexp.MustCompile(`(?i)dvinci-hr\.com`)},
+	{"join", regexp.MustCompile(`(?i)join\.com/companies/`)},
+	{"homerun", regexp.MustCompile(`(?i)[a-z0-9-]+\.homerun\.co`)},
+	{"freshteam", regexp.MustCompile(`(?i)[a-z0-9-]+\.freshteam\.com`)},
+	{"manatal", regexp.MustCompile(`(?i)careers-page\.com`)},
+	{"eightfold", regexp.MustCompile(`(?i)\.eightfold\.ai/careers`)},
+	{"hibob", regexp.MustCompile(`(?i)[a-z0-9-]+\.careers\.hibob\.com`)},
+	{"jobscore", regexp.MustCompile(`(?i)careers\.jobscore\.com`)},
+	{"clearcompany", regexp.MustCompile(`(?i)clearcompany\.com/careers`)},
+	{"applicantpro", regexp.MustCompile(`(?i)[a-z0-9-]+\.applicantpro\.com`)},
+}
+
+// FindUnsupported names the careers systems a page links to that we can't read yet.
+func FindUnsupported(page string) []string {
+	var out []string
+	for _, p := range unsupportedPatterns {
+		if p.re.MatchString(page) {
+			out = append(out, p.name)
+		}
+	}
+	return out
 }
 
 // Path parts that appear right after an ATS host but are not company slugs.

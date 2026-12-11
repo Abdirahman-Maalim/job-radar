@@ -3,9 +3,11 @@ package matcher
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
@@ -29,13 +31,31 @@ func New(pool *pgxpool.Pool, delay time.Duration) *Matcher {
 
 // Run records new matches and returns how many were added. It is safe to run
 // repeatedly: the (user_id, job_id) primary key means each match is created once.
+//
+// One statement matches everyone. If a user deletes their account (or a job is removed)
+// while it runs, the database refuses the match for the row that just went away and the
+// whole statement fails; running it again no longer sees that row, so it is retried.
+// (Locking the users' rows instead would need write access the matcher doesn't have.)
 func (m *Matcher) Run(ctx context.Context) (int64, error) {
-	tag, err := m.pool.Exec(ctx, matchSQL, m.delay.Seconds(), backlog.Seconds(), maxJobAge.Seconds(),
-		plan.FreeLanguagePairs, plan.PaidLanguagePairs)
-	if err != nil {
-		return 0, fmt.Errorf("matcher: %w", err)
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		var tag pgconn.CommandTag
+		tag, err = m.pool.Exec(ctx, matchSQL, m.delay.Seconds(), backlog.Seconds(), maxJobAge.Seconds(),
+			plan.FreeLanguagePairs, plan.PaidLanguagePairs)
+		if err == nil {
+			return tag.RowsAffected(), nil
+		}
+		if !deletedMeanwhile(err) {
+			break
+		}
 	}
-	return tag.RowsAffected(), nil
+	return 0, fmt.Errorf("matcher: %w", err)
+}
+
+// deletedMeanwhile: a foreign-key violation, i.e. the user or job was deleted mid-run.
+func deletedMeanwhile(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23503"
 }
 
 const matchSQL = `

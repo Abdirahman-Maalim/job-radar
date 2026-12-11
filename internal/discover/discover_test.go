@@ -260,3 +260,29 @@ func TestClearAnswersResetStrikes(t *testing.T) {
 		t.Fatal("paused after refusals that were not in a row")
 	}
 }
+
+func TestFindUnsupported(t *testing.T) {
+	page := `<a href="https://careers-cyracom.icims.com/jobs/search">Jobs</a>
+		<a href="https://jobs.jobvite.com/acme/jobs">More</a> <a href="https://boards.greenhouse.io/acme">GH</a>`
+	got := FindUnsupported(page)
+	if len(got) != 2 || got[0] != "icims" || got[1] != "jobvite" {
+		t.Fatalf("got %v", got)
+	}
+	if got := FindUnsupported(`<a href="https://example.com/careers">x</a>`); len(got) != 0 {
+		t.Fatalf("plain page: %v", got)
+	}
+}
+
+func TestLinksOnlyReportsUnsupportedSystemsWithoutGuessing(t *testing.T) {
+	f, calls := newFinder(
+		fakePages{"https://acme.com/careers": `<a href="https://careers-acme.icims.com/jobs">Jobs</a>`},
+		map[string]map[string]int{"greenhouse": {"acme": 3}}) // a guess would find this
+	f.LinksOnly = true
+	res, status := f.Find(context.Background(), Company{Name: "Acme", Website: "acme.com"})
+	if status != NotFound || len(res.Unsupported) != 1 || res.Unsupported[0] != "icims" {
+		t.Fatalf("got %+v, %v", res, status)
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("links-only mode guessed: %v", *calls)
+	}
+}

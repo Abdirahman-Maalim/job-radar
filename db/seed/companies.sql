@@ -15,7 +15,7 @@ ON CONFLICT (ats, ats_slug) DO NOTHING;
 -- (JOOBLE_KEYS has a key per country; Adzuna's one key covers all its countries), so
 -- these are safe to have without keys. Each scan makes one request per search word
 -- (sources.BoardQueries, 4 today): mind the free plans' limits. Jooble: 100 requests a
--- day per country key, scanned every 6 hours = 16. Adzuna: check your dashboard; 5
+-- day per country key, scanned every 6 hours = 16 (24 where local words are added). Adzuna: check your dashboard; 5
 -- countries once a day = 20 a day.
 INSERT INTO companies (name, ats, ats_slug, website) VALUES
     ('Jooble (United States)',  'jooble', 'us', 'https://jooble.org'),
@@ -31,4 +31,17 @@ INSERT INTO companies (name, ats, ats_slug, website) VALUES
     ('Adzuna (Canada)',         'adzuna', 'ca', 'https://www.adzuna.ca'),
     ('Adzuna (Australia)',      'adzuna', 'au', 'https://www.adzuna.com.au'),
     ('Adzuna (South Africa)',   'adzuna', 'za', 'https://www.adzuna.co.za')
+ON CONFLICT (ats, ats_slug) DO NOTHING;
+
+-- European Jooble countries. Each also searches in its own language (sources.localQueries:
+-- "Dolmetscher", "traducteur", ...), so a scan is 5-6 requests: still far below 100 a day.
+INSERT INTO companies (name, ats, ats_slug, website) VALUES
+    ('Jooble (Germany)',     'jooble', 'de', 'https://de.jooble.org'),
+    ('Jooble (France)',      'jooble', 'fr', 'https://fr.jooble.org'),
+    ('Jooble (Netherlands)', 'jooble', 'nl', 'https://nl.jooble.org'),
+    ('Jooble (Ireland)',     'jooble', 'ie', 'https://ie.jooble.org'),
+    ('Jooble (Spain)',       'jooble', 'es', 'https://es.jooble.org'),
+    ('Jooble (Italy)',       'jooble', 'it', 'https://it.jooble.org'),
+    ('Jooble (Belgium)',     'jooble', 'be', 'https://be.jooble.org'),
+    ('Jooble (Sweden)',      'jooble', 'se', 'https://se.jooble.org')
 ON CONFLICT (ats, ats_slug) DO NOTHING;

@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -40,6 +40,16 @@ discover:
 		> $(DISCOVER_DIR)/discovered.sql 2> $(DISCOVER_DIR)/discover.log
 	@grep 'discovery finished' $(DISCOVER_DIR)/discover.log
 	@echo "Review $(DISCOVER_DIR)/discovered.sql, then copy the lines you trust into db/seed/discovered.sql"
+
+# Fast pass: careers-page links only, no name guesses. Also reports which careers systems
+# we can't read yet ("unsupported_systems" in the last log line), to decide what to add.
+discover-links:
+	@mkdir -p $(DISCOVER_DIR)
+	go run ./cmd/discover -links-only -in db/seed/watchlist.txt -retry-file $(DISCOVER_DIR)/retry.txt \
+		> $(DISCOVER_DIR)/discovered-links.sql 2> $(DISCOVER_DIR)/discover-links.log
+	@grep 'discovery finished' $(DISCOVER_DIR)/discover-links.log
+	@grep "can't read yet" $(DISCOVER_DIR)/discover-links.log | sed 's/.*"company":"\([^"]*\)".*"systems":"\([^"]*\)".*/  \1: \2/' || true
+	@echo "Review $(DISCOVER_DIR)/discovered-links.sql, then copy the lines you trust into db/seed/discovered.sql"
 
 # Re-checks only the companies the last run could not check.
 discover-retry:
