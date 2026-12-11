@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -16,6 +18,16 @@ type Config struct {
 	TrustedProxyHeader string
 	Mail               MailConfig
 	UnsubscribeSecret  []byte
+	Billing            *BillingConfig // nil: the paid plan isn't sold (no Paystack settings)
+}
+
+// BillingConfig is how the paid plan is sold through Paystack.
+type BillingConfig struct {
+	SecretKey   string            // sk_test_… or sk_live_…; never logged
+	Plans       map[string]string // interval ("month", "year") -> Paystack plan code
+	PricesKES   map[string]int64  // interval -> price in whole KES
+	Countries   []string          // where the paid plan is sold (ISO codes)
+	PaystackURL string            // https://api.paystack.co; tests use a fake
 }
 
 // MailConfig is shared by every service that sends email.
@@ -60,7 +72,65 @@ func Load() (Config, error) {
 	if c.UnsubscribeSecret, err = LoadUnsubscribeSecret(); err != nil {
 		return c, err
 	}
+	if c.Billing, err = LoadBilling(env); err != nil {
+		return c, err
+	}
 	return c, nil
+}
+
+var (
+	planCodeRe = regexp.MustCompile(`^PLN_[a-z0-9]{6,40}$`)
+	countryRe  = regexp.MustCompile(`^[A-Z]{2}$`)
+)
+
+// LoadBilling reads the Paystack settings. With no PAYSTACK_SECRET_KEY the paid plan
+// simply isn't offered; with one, every other setting must be present and valid. Error
+// messages name the setting, never its value.
+func LoadBilling(env string) (*BillingConfig, error) {
+	key := os.Getenv("PAYSTACK_SECRET_KEY")
+	if key == "" {
+		return nil, nil
+	}
+	// A live key outside production would take real money from tests; a test key in
+	// production would hand out the paid plan for fake payments.
+	switch {
+	case env == "production" && !strings.HasPrefix(key, "sk_live_"):
+		return nil, errors.New("PAYSTACK_SECRET_KEY must be a live key (sk_live_) in production")
+	case env != "production" && !strings.HasPrefix(key, "sk_test_"):
+		return nil, errors.New("PAYSTACK_SECRET_KEY must be a test key (sk_test_) outside production")
+	}
+	b := &BillingConfig{SecretKey: key, Plans: map[string]string{}, PricesKES: map[string]int64{},
+		PaystackURL: "https://api.paystack.co"}
+	for interval, name := range map[string]string{"month": "MONTHLY", "year": "YEARLY"} {
+		code := os.Getenv("PAYSTACK_PLAN_" + name)
+		if !planCodeRe.MatchString(code) {
+			return nil, errors.New("PAYSTACK_PLAN_" + name + " must be a Paystack plan code (PLN_…)")
+		}
+		price, err := strconv.ParseInt(os.Getenv("PAYSTACK_PRICE_"+name+"_KES"), 10, 64)
+		if err != nil || price < 1 || price > 1_000_000 {
+			return nil, errors.New("PAYSTACK_PRICE_" + name + "_KES must be the plan's price in whole KES")
+		}
+		b.Plans[interval], b.PricesKES[interval] = code, price
+	}
+	if b.Plans["month"] == b.Plans["year"] {
+		return nil, errors.New("PAYSTACK_PLAN_MONTHLY and PAYSTACK_PLAN_YEARLY must be different plans")
+	}
+	for _, c := range strings.Split(os.Getenv("BILLING_COUNTRIES"), ",") {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		if c == "" {
+			continue
+		}
+		if !countryRe.MatchString(c) {
+			return nil, errors.New("BILLING_COUNTRIES must be two-letter country codes separated by commas")
+		}
+		if !slices.Contains(b.Countries, c) {
+			b.Countries = append(b.Countries, c)
+		}
+	}
+	if len(b.Countries) == 0 {
+		return nil, errors.New("BILLING_COUNTRIES must list at least one country")
+	}
+	return b, nil
 }
 
 // LoadMail reads the email settings. Convenient defaults exist only in development.

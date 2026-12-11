@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets
+.PHONY: run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -70,7 +70,7 @@ test-integration:
 	@TEST_OWNER_DATABASE_URL="$(MIGRATION_DATABASE_URL)" TEST_SCANNER_DATABASE_URL="$(SCANNER_DATABASE_URL)" \
 		TEST_NOTIFIER_DATABASE_URL="$(NOTIFIER_DATABASE_URL)" TEST_APP_DATABASE_URL="$(DATABASE_URL)" \
 		TEST_MATCHER_DATABASE_URL="$(MATCHER_DATABASE_URL)" \
-		go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup ./internal/manage ./internal/matcher
+		go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup ./internal/manage ./internal/matcher ./internal/billing
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
@@ -143,3 +143,11 @@ lint:
 
 secrets:
 	docker run --rm -v "$(CURDIR):/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f detect --source /repo --no-banner
+# A month of payments as CSV for tax filing (default: this month), into .cache/.
+MONTH ?= $(shell date +%Y-%m)
+payments-csv:
+	@echo "$(MONTH)" | grep -Eq '^[0-9]{4}-(0[1-9]|1[0-2])$$' || { echo "MONTH must look like 2026-12"; exit 1; }
+	@mkdir -p .cache
+	docker exec -i jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar -v month="$(MONTH)" \
+		< db/reports/payments.sql > .cache/payments-$(MONTH).csv
+	@echo "Wrote .cache/payments-$(MONTH).csv"

@@ -11,7 +11,7 @@ import (
 )
 
 type Result struct {
-	PendingUsers, UnsubscribedUsers, Tokens, Matches int64
+	PendingUsers, UnsubscribedUsers, Tokens, Matches, WebhookEvents int64
 }
 
 // Run deletes expired data once. Deleting a user also deletes their preferences,
@@ -25,11 +25,16 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (Result, error) {
 		// Never confirmed: we have no consent to keep their data.
 		{&r.PendingUsers, `DELETE FROM users WHERE status = 'pending' AND created_at < now() - interval '7 days'`},
 		// Unsubscribed a month ago: nothing left to use their data for.
-		{&r.UnsubscribedUsers, `DELETE FROM users WHERE status = 'unsubscribed' AND updated_at < now() - interval '30 days'`},
+		// ...unless a card subscription would keep charging them: that needs cancelling first.
+		{&r.UnsubscribedUsers, `DELETE FROM users u WHERE status = 'unsubscribed' AND updated_at < now() - interval '30 days'
+		  AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND s.provider_sub_code IS NOT NULL
+		                  AND s.status IN ('active', 'attention') AND NOT s.cancel_at_period_end)`},
 		{&r.Tokens, `DELETE FROM email_tokens WHERE created_at < now() - interval '7 days'
 		             AND (used_at IS NOT NULL OR expires_at < now())`},
 		// Safe: the matcher only looks at jobs from the last 30 days, so these can't be re-sent.
 		{&r.Matches, `DELETE FROM job_matches WHERE sent_at < now() - interval '90 days'`},
+		// Paystack stops retrying an event after 72 hours, so a month is plenty.
+		{&r.WebhookEvents, `DELETE FROM webhook_events WHERE received_at < now() - interval '30 days'`},
 	}
 	for _, s := range steps {
 		tag, err := pool.Exec(ctx, s.sql)
@@ -48,7 +53,7 @@ func Loop(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, every ti
 			logger.Error("cleanup failed", "err", err)
 		} else {
 			logger.Info("cleanup finished", "pending_users", r.PendingUsers,
-				"unsubscribed_users", r.UnsubscribedUsers, "tokens", r.Tokens, "matches", r.Matches)
+				"unsubscribed_users", r.UnsubscribedUsers, "tokens", r.Tokens, "matches", r.Matches, "webhook_events", r.WebhookEvents)
 		}
 		select {
 		case <-ctx.Done():
