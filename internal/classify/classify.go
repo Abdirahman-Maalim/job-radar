@@ -51,10 +51,11 @@ func serviceTypes(title, description string) []string {
 	if excludeRe.MatchString(title) {
 		return out
 	}
-	if translationRe.MatchString(title) {
+	trNative, inNative := nativeServices(title)
+	if translationRe.MatchString(title) || trNative {
 		out = append(out, "translation")
 	}
-	if interpretingRe.MatchString(title) {
+	if interpretingRe.MatchString(title) || inNative {
 		out = append(out, "interpreting")
 	}
 	if transcriptionRe.MatchString(title) {

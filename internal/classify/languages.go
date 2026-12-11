@@ -59,6 +59,9 @@ func languages(text string) []string {
 	for _, name := range languageRe.FindAllString(text, -1) {
 		seen[languageCodes[name]] = true
 	}
+	for _, code := range nativeLanguageCodes(text) {
+		seen[code] = true
+	}
 	out := make([]string, 0, len(seen))
 	for code := range seen {
 		out = append(out, code)
