@@ -2,6 +2,7 @@ package scanner
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func TestSaveJobsKeepsPostingsWithTheSameTitle(t *testing.T) {
 
 	// Two different postings with the same title and location: both are real jobs.
 	list := []jobs.Job{job(c, "1", "Freelance Translator"), job(c, "2", "Freelance Translator")}
-	added, closed, err := store.SaveJobs(ctx, c, list)
+	added, closed, _, err := store.SaveJobs(ctx, c, list)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,13 +84,13 @@ func TestSaveJobsUpdatesClosesAndReopens(t *testing.T) {
 	store := NewStore(pool)
 	ctx := context.Background()
 
-	if _, _, err := store.SaveJobs(ctx, c, []jobs.Job{job(c, "1", "Spanish Interpreter"), job(c, "2", "Somali Translator")}); err != nil {
+	if _, _, _, err := store.SaveJobs(ctx, c, []jobs.Job{job(c, "1", "Spanish Interpreter"), job(c, "2", "Somali Translator")}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Scan 2: job 1 was edited, job 2 is gone. Same rows, no new ones.
 	edited := job(c, "1", "Spanish Medical Interpreter")
-	added, closed, err := store.SaveJobs(ctx, c, []jobs.Job{edited})
+	added, closed, _, err := store.SaveJobs(ctx, c, []jobs.Job{edited})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestSaveJobsUpdatesClosesAndReopens(t *testing.T) {
 	}
 
 	// Scan 3: job 2 is listed again, so it reopens instead of becoming a new row.
-	added, closed, err = store.SaveJobs(ctx, c, []jobs.Job{edited, job(c, "2", "Somali Translator")})
+	added, closed, _, err = store.SaveJobs(ctx, c, []jobs.Job{edited, job(c, "2", "Somali Translator")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,5 +118,43 @@ func TestSaveJobsUpdatesClosesAndReopens(t *testing.T) {
 	}
 	if added != 0 || closed != 0 || open != 2 || total != 2 {
 		t.Fatalf("scan 3: added=%d closed=%d open=%d total=%d, want 0, 0, 2, 2", added, closed, open, total)
+	}
+}
+
+func TestSaveJobsDoesNotTrustAScanThatLostMostJobs(t *testing.T) {
+	owner, pool := testPools(t)
+	c := testCompany(t, owner)
+	store := NewStore(pool)
+	ctx := context.Background()
+	all := make([]jobs.Job, 20)
+	for i := range all {
+		all[i] = job(c, fmt.Sprint(i), fmt.Sprintf("Somali Interpreter %d", i))
+	}
+	open := func() (n int) {
+		t.Helper()
+		if err := owner.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE company_id = $1 AND closed_at IS NULL`, c.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, _, _, err := store.SaveJobs(ctx, c, all); err != nil {
+		t.Fatal(err)
+	}
+
+	// A normal scan: 2 of 20 gone, they close.
+	if _, closed, suspicious, err := store.SaveJobs(ctx, c, all[:18]); err != nil || closed != 2 || suspicious {
+		t.Fatalf("2 gone: closed=%d suspicious=%v err=%v", closed, suspicious, err)
+	}
+	// A broken-looking scan: only 5 of 18 listed. Nothing closes yet.
+	if _, closed, suspicious, err := store.SaveJobs(ctx, c, all[:5]); err != nil || closed != 0 || !suspicious || open() != 18 {
+		t.Fatalf("13 gone at once: closed=%d suspicious=%v open=%d err=%v", closed, suspicious, open(), err)
+	}
+	// Still missing after the wait: now they really are gone.
+	if _, err := owner.Exec(ctx, `UPDATE jobs SET last_seen_at = last_seen_at - interval '4 days'
+		WHERE company_id = $1 AND closed_at IS NULL`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, closed, _, err := store.SaveJobs(ctx, c, all[:5]); err != nil || closed != 13 || open() != 5 {
+		t.Fatalf("after the wait: closed=%d open=%d err=%v", closed, open(), err)
 	}
 }

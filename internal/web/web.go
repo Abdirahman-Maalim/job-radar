@@ -48,7 +48,7 @@ var pages = map[string]page{
 	"/unsubscribe":  {"unsubscribe", "Unsubscribe", "unsubscribe.js"},
 	"/privacy":      {"privacy", "Privacy", ""},
 	"/manage":       {"manage", "My alerts", "manage.js"},
-	"/billing/done": {"billing-done", "Thank you", ""},
+	"/billing/done": {"billing-done", "Thank you", "billing-done.js"},
 }
 
 // requiredAssets must exist besides each page's script.

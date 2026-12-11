@@ -46,11 +46,17 @@ export function takeHashToken(): string {
   return m ? m[1] : "";
 }
 
-/** Paystack's own checkout is the only place we ever send someone to pay. */
-export function isPaystackCheckout(url: string): boolean {
+/**
+ * Paystack's own pages are the only places we send anyone to pay or manage a card:
+ * checkout on checkout.paystack.com; the card/cancel page on paystack.com or one of its
+ * subdomains (the API checks the same before handing out the link).
+ */
+export function isPaystackURL(url: string, kind: "checkout" | "manage"): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === "https:" && u.hostname === "checkout.paystack.com";
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
+    if (kind === "checkout") return u.hostname === "checkout.paystack.com";
+    return u.hostname === "paystack.com" || u.hostname.endsWith(".paystack.com");
   } catch {
     return false;
   }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,7 +40,7 @@ func (s *Store) ActiveCompanies(ctx context.Context, ats []string) ([]Company, e
 // A job is one posting on one source, (source, external_id): a new posting is added, and
 // a known one gets its current title, link, text and classification, so an employer's
 // edits reach the next alert. Two postings with the same title and place are two jobs.
-func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added, closed int, err error) {
+func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added, closed int, suspicious bool, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		added, closed = 0, 0
 		for _, j := range list {
@@ -82,9 +83,23 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 		}
 		// now() is fixed for the whole transaction, so every job seen above has
 		// last_seen_at = now(); anything older is no longer listed and gets closed.
+		//
+		// Unless most of the company's open jobs vanished at once: that is more often a
+		// source changing its pages, cutting a list short or answering half a list with
+		// 200 than a real mass closure. Then they stay open for MassCloseWait; if they're
+		// still missing after that, they close like any other.
+		var open, missing int
+		if err := tx.QueryRow(ctx, `
+			SELECT count(*), count(*) FILTER (WHERE last_seen_at < now())
+			FROM jobs WHERE company_id = $1 AND closed_at IS NULL`, c.ID).Scan(&open, &missing); err != nil {
+			return err
+		}
+		suspicious = open >= massCloseMinOpen && missing*2 > open
 		tag, err := tx.Exec(ctx, `
 			UPDATE jobs SET closed_at = now()
-			WHERE company_id = $1 AND closed_at IS NULL AND last_seen_at < now()`, c.ID)
+			WHERE company_id = $1 AND closed_at IS NULL AND last_seen_at < now()
+			  AND (NOT $2 OR last_seen_at < now() - make_interval(secs => $3))`,
+			c.ID, suspicious, MassCloseWait.Seconds())
 		if err != nil {
 			return err
 		}
@@ -92,10 +107,16 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 		return nil
 	})
 	if err != nil {
-		return 0, 0, fmt.Errorf("scanner: save jobs for %s: %w", c.Name, err)
+		return 0, 0, false, fmt.Errorf("scanner: save jobs for %s: %w", c.Name, err)
 	}
-	return added, closed, nil
+	return added, closed, suspicious, nil
 }
+
+// A scan that drops more than half of a company's open jobs (when it has at least
+// massCloseMinOpen) leaves them open for MassCloseWait before closing them.
+const massCloseMinOpen = 10
+
+var MassCloseWait = 3 * 24 * time.Hour
 
 // reclassifyPage is how many jobs Reclassify reads and updates per round trip.
 const reclassifyPage = 500

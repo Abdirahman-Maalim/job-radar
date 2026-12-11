@@ -1,13 +1,42 @@
 {{define "main"}}
 <section class="page"><div class="wrap narrow">
-  <div class="card">
-    <h1 class="good">Thank you!</h1>
-    <p>Your payment went to Paystack. <em>Your alerts switch to instant</em> as soon as Paystack confirms it, usually within a minute.
-       Paystack emails you a receipt.</p>
-    <p class="hint">Paid with M-Pesa but didn't enter your PIN, or closed the payment page? Then nothing was charged. Open your settings from any of our emails to try again.</p>
-    <div class="row">
-      <a class="btn" href="/">Back to the home page</a>
-      <a class="btn btn-outline" href="/manage">My alerts</a>
+  <div class="card" role="status" aria-live="polite">
+    <!-- Shown when we can't follow the payment (another tab or device, or no script). -->
+    <div id="done-plain">
+      <h1 class="good">Thank you!</h1>
+      <p>Your payment went to Paystack. <em>Your alerts switch to instant</em> as soon as Paystack confirms it, usually within a minute.
+         Paystack emails you a receipt.</p>
+      <p class="hint">Paid with M-Pesa but didn't enter your PIN, or closed the payment page? Then nothing was charged. Open your settings from any of our emails to try again.</p>
+      <div class="row">
+        <a class="btn" href="/">Back to the home page</a>
+        <a class="btn btn-outline" href="/manage">My alerts</a>
+      </div>
+    </div>
+
+    <div id="done-wait" hidden>
+      <h1>Confirming your payment…</h1>
+      <p>Paystack usually tells us within a minute. You can keep this page open.</p>
+    </div>
+
+    <div id="done-ok" hidden>
+      <h1 class="good">You're on instant alerts</h1>
+      <p>Payment received<span id="done-until"></span>. New jobs now reach you the moment we find them,
+         and you can follow up to {{.Site.PaidPairs}} language pairs.</p>
+      <div class="row">
+        <a class="btn" id="done-pairs" href="/manage">Add more language pairs</a>
+        <a class="btn btn-outline" href="/">Back to the home page</a>
+      </div>
+      <p class="hint">Paystack emails you a receipt.</p>
+    </div>
+
+    <div id="done-slow" hidden>
+      <h1>Not confirmed yet</h1>
+      <p>We haven't heard from Paystack yet. If you paid with M-Pesa, check your phone: the payment only goes through once you enter your PIN.
+         If you closed the payment page, nothing was charged.</p>
+      <p>If you did pay, your alerts switch to instant as soon as it's confirmed; you don't need to do anything.</p>
+      <div class="row">
+        <a class="btn" id="done-settings" href="/manage">Open my settings</a>
+      </div>
     </div>
   </div>
 </div></section>

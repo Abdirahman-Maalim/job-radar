@@ -118,10 +118,14 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 		}
 		clean = append(clean, cj)
 	}
-	added, closed, err := s.Store.SaveJobs(ctx, c, clean)
+	added, closed, suspicious, err := s.Store.SaveJobs(ctx, c, clean)
 	if err != nil {
 		s.Logger.Error("save failed", "company", c.Name, "err", err)
 		return
+	}
+	if suspicious {
+		s.Logger.Warn("most open jobs missing from this scan; keeping them open for now",
+			"company", c.Name, "ats", c.ATS, "found", len(found), "wait", MassCloseWait.String())
 	}
 	s.Logger.Info("company scanned", "company", c.Name, "ats", c.ATS, "found", len(found),
 		"language_jobs", languageJobs, "new", added, "closed", closed, "skipped", skipped)

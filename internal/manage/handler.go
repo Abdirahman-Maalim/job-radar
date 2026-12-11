@@ -3,6 +3,7 @@ package manage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -211,7 +212,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	req.Email = current.Email
 	in, errs := signup.Validate(req)
 	if len(errs) == 0 && len(in.LanguagePairs) > current.MaxLanguagePairs {
-		errs = map[string]string{"language_pairs": signup.FreePairsMessage}
+		msg := signup.FreePairsMessage
+		if current.Plan == "paid" { // today validation stops paid users first; this keeps it right if limits change
+			msg = fmt.Sprintf("your plan includes up to %d language pairs", current.MaxLanguagePairs)
+		}
+		errs = map[string]string{"language_pairs": msg}
 	}
 	if len(errs) > 0 {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"errors": errs})
