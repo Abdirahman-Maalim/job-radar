@@ -220,6 +220,44 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
 }
 
+// Alerts handles PUT /api/alerts {"on": true|false}: stop the emails without deleting
+// anything, or start them again. The signed link was emailed to this address, so
+// holding it is proof enough to turn alerts back on; no new confirmation is needed.
+// Stopped accounts are deleted after 30 days, like any unsubscribe.
+func (h *Handler) Alerts(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.user(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		On *bool `json:"on"`
+	}
+	if !httpx.DecodeJSON(w, r, &req) {
+		return
+	}
+	if req.On == nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"errors": map[string]string{"on": "must be true or false"}})
+		return
+	}
+	from, to := "active", "unsubscribed"
+	if *req.On {
+		from, to = to, from
+	}
+	tag, err := h.Pool.Exec(r.Context(), `
+		UPDATE users SET status = $2, updated_at = now()
+		WHERE id = $1 AND status IN ($2, $3)`, id, to, from)
+	if err != nil {
+		h.Logger.Error("alerts switch failed", "user_id", id, "err", err)
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if tag.RowsAffected() == 0 { // deleted since the link was sent
+		httpx.WriteJSON(w, http.StatusUnauthorized, errNoAccess)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": to})
+}
+
 // Delete handles DELETE /api/account: everything about the user is removed at once
 // (preferences, language pairs, links and matches go with it, by ON DELETE CASCADE).
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {

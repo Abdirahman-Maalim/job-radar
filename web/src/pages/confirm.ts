@@ -1,8 +1,7 @@
-import { api, isPaystackCheckout, takeHashToken } from "../lib/api";
-import { ChipGroup } from "../lib/chips";
-import { clearChoice, loadChoice } from "../lib/choice";
+import { api, takeHashToken } from "../lib/api";
 import { mainData } from "../lib/form";
-import { MOBILE_MONEY_COUNTRIES, type CheckoutRequest, type ConfirmResponse, type Interval, type PayMethod, type Preferences } from "../lib/types";
+import { MOBILE_MONEY_COUNTRIES, type ConfirmResponse, type Preferences } from "../lib/types";
+import { offerUpgrade } from "../lib/upgrade";
 
 const status = document.getElementById("confirm-status");
 if (status) void confirm(status);
@@ -20,54 +19,19 @@ async function confirm(status: HTMLElement): Promise<void> {
   }
   show(status, "You're in.", "Your job alerts are on. The first matching jobs are on their way to your inbox.", true);
   const manage = res.data.manage_token;
+  if (manage) {
+    const p = document.createElement("p");
+    const link = document.createElement("a");
+    link.href = `/manage#token=${encodeURIComponent(manage)}`;
+    link.textContent = "Change your alerts";
+    p.append(link, " any time: every alert email has this link too.");
+    status.append(p);
+  }
   if (mainData("billing") !== "on" || !manage) return;
   // The payment options depend on where they live, which they told us at sign-up.
   const prefs = await api<Preferences>("GET", "/api/preferences", undefined, manage);
   if (!prefs.ok || !prefs.data.upgrade_available) return;
-  offerUpgrade(manage, MOBILE_MONEY_COUNTRIES.includes(prefs.data.country));
-}
-
-function offerUpgrade(token: string, mobileMoney: boolean): void {
-  const box = document.getElementById("upgrade")!;
-  const plan = ChipGroup.find<Interval>(box, "plan");
-  const method = ChipGroup.find<PayMethod>(box, "method");
-  const mpesa = box.querySelector<HTMLButtonElement>('[data-value="mobile_money"]')!;
-  mpesa.hidden = !mobileMoney;
-  const pay = document.getElementById("pay") as HTMLButtonElement;
-  const hint = document.getElementById("method-hint")!;
-  const errorBox = document.getElementById("pay-error")!;
-  const saved = loadChoice();
-  if (saved.interval) plan.set([saved.interval]);
-  if (saved.method === "mobile_money" && mobileMoney) method.set(["mobile_money"]);
-  else if (!mobileMoney || saved.method === "card") method.set(["card"]);
-  const refresh = () => {
-    pay.disabled = !plan.value() || !method.value();
-    hint.textContent =
-      method.value() === "mobile_money"
-        ? "M-Pesa pays for the whole month or year up front; we'll remind you before it runs out."
-        : method.value() === "card"
-          ? "Your card renews automatically. Cancel any time from your alert settings."
-          : "";
-  };
-  plan.onChange(refresh);
-  method.onChange(refresh);
-  refresh();
-  pay.addEventListener("click", async () => {
-    errorBox.textContent = "";
-    const req: CheckoutRequest = { interval: plan.value()!, method: method.value()! };
-    pay.disabled = true;
-    pay.textContent = "Opening payment…";
-    const res = await api<{ url: string }>("POST", "/api/billing/checkout", req, token);
-    if (res.ok && isPaystackCheckout(res.data.url)) {
-      clearChoice();
-      location.assign(res.data.url);
-      return;
-    }
-    pay.disabled = false;
-    pay.textContent = "Continue to payment";
-    errorBox.textContent = res.ok ? "Something went wrong. Please try again." : (res.error.error ?? "Something went wrong. Please try again.");
-  });
-  box.hidden = false;
+  offerUpgrade(document.getElementById("upgrade")!, manage, MOBILE_MONEY_COUNTRIES.includes(prefs.data.country));
 }
 
 function show(el: HTMLElement, title: string, text: string, good = false): void {

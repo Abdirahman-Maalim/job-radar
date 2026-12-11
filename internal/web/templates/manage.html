@@ -1,0 +1,102 @@
+{{define "main"}}
+<section class="page"><div class="wrap narrow">
+
+  <div class="card" id="loading" role="status"><h1>Opening your settings…</h1></div>
+
+  <!-- No link, or one that expired: ask for a new one. Same answer whether or not the
+       address is subscribed, so this can't be used to find out who is. -->
+  <div class="card" id="link-request" hidden>
+    <h1>Your job alert settings</h1>
+    <p id="link-reason">Enter the email you signed up with. We'll send you a link that opens your settings; it works for 24 hours.</p>
+    <form id="link-form" novalidate>
+      <label class="field">Email <input type="email" name="email" maxlength="254" required autocomplete="email" inputmode="email"></label>
+      <p class="err" data-error="email"></p>
+      <p class="err err-form" id="link-error" role="alert"></p>
+      <button type="submit" class="btn btn-block" id="link-send">Email me my link</button>
+    </form>
+    <div class="notice" id="link-sent" hidden role="status" tabindex="-1">
+      <h3>Check your email</h3>
+      <p>If that address has job alerts, a link is on its way. Nothing arrived? Check your spam folder, or try again in 5 minutes.</p>
+    </div>
+  </div>
+
+  <div id="settings" hidden>
+    <div class="card manage-head">
+      <h1>My alerts</h1>
+      <p>Alerts go to <strong id="m-email"></strong>.</p>
+      <div class="notice notice-warn" id="alerts-off" hidden>
+        <h3>Your alerts are off</h3>
+        <p>We're not sending you any jobs. Your details are deleted 30 days after you stopped, unless you turn alerts back on.</p>
+        <button type="button" class="btn" id="alerts-on">Turn alerts back on</button>
+      </div>
+    </div>
+
+    {{if .Site.Billing}}
+    <div class="card" id="plan-box">
+      <h2>Your plan</h2>
+      <p id="plan-text"></p>
+      <div id="card-sub" hidden>
+        <p class="err err-form" id="card-error" role="alert"></p>
+        <button type="button" class="btn btn-outline" id="manage-card">Update card or cancel</button>
+        <p class="hint">Opens Paystack, where your card is kept. If you cancel, you stay on the paid plan until the date above.</p>
+      </div>
+      <div id="upgrade" hidden>
+        <h3 id="upgrade-title">Go instant</h3>
+        {{template "upgrade-choice" .}}
+      </div>
+    </div>
+    {{end}}
+
+    <div class="card">
+      <form id="prefs-form" novalidate>
+        <h2>What we send you</h2>
+        {{template "prefs-fields" .}}
+        <fieldset class="step">
+          <h3 class="step-title">Emails</h3>
+          <label class="field">Your name <input type="text" name="name" maxlength="100" required autocomplete="name"></label>
+          <p class="err" data-error="name"></p>
+          <span class="label" id="freq-label">How often?</span>
+          <div class="chips" data-chips="alert_frequency" role="group" aria-labelledby="freq-label">
+            <button type="button" class="chip" data-value="instant" aria-pressed="false">As jobs appear</button>
+            <button type="button" class="chip" data-value="daily" aria-pressed="false">Once a day</button>
+            <button type="button" class="chip" data-value="weekly" aria-pressed="false">Once a week</button>
+          </div>
+          <p class="err" data-error="alert_frequency"></p>
+          <label class="consent"><input type="checkbox" name="consent" required>
+            <span>I agree that {{.Site.Name}} stores these details to email me job alerts, as described in the
+            <a href="/privacy">privacy notice</a>.</span></label>
+          <p class="err" data-error="consent"></p>
+        </fieldset>
+        <p class="err err-form" id="form-error" role="alert"></p>
+        <p class="saved" id="saved" role="status" aria-live="polite"></p>
+        <button type="submit" class="btn btn-block" id="save">Save changes</button>
+      </form>
+    </div>
+
+    <div class="card danger">
+      <h2>Stop or delete</h2>
+      <p id="stop-text">Stop all job emails. You can turn them back on from this page within 30 days.</p>
+      <button type="button" class="btn btn-outline" id="alerts-stop">Stop my alerts</button>
+      <hr>
+      <p>Delete everything we hold about you: your email, name, preferences and the jobs we sent you. This can't be undone.</p>
+      <p class="err err-form" id="delete-error" role="alert"></p>
+      <button type="button" class="btn btn-outline btn-danger" id="delete">Delete my data</button>
+      <!-- A second, explicit button instead of a browser pop-up. -->
+      <div id="delete-confirm" hidden>
+        <p><strong>Delete all your data now?</strong></p>
+        <div class="row">
+          <button type="button" class="btn btn-danger" id="delete-yes">Yes, delete everything</button>
+          <button type="button" class="btn btn-outline" id="delete-no">Keep my account</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="deleted" hidden role="status" tabindex="-1">
+      <h1>Your data is deleted</h1>
+      <p>We've removed everything about you. You won't get any more emails from {{.Site.Name}}.</p>
+      <a class="btn btn-outline" href="/">Back to the home page</a>
+    </div>
+  </div>
+
+</div></section>
+{{end}}

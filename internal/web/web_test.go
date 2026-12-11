@@ -21,7 +21,7 @@ func testFS(t *testing.T, skip string) fs.FS {
 		b, _ := fs.ReadFile(files, name)
 		m[name] = &fstest.MapFile{Data: b}
 	}
-	for _, name := range []string{"site.css", "icon.svg", "home.js", "confirm.js", "unsubscribe.js"} {
+	for _, name := range []string{"site.css", "icon.svg", "home.js", "confirm.js", "unsubscribe.js", "manage.js"} {
 		if name != skip {
 			m["assets/"+name] = &fstest.MapFile{Data: []byte("/* " + name + " */")}
 		}
@@ -56,10 +56,12 @@ func get(mux *http.ServeMux, path string) *httptest.ResponseRecorder {
 func TestPagesRender(t *testing.T) {
 	mux := serve(t, Site{Name: "Tom & Jerry Jobs", FreePairs: 2, PaidPairs: 6})
 	for path, want := range map[string]string{
-		"/":            `/assets/home.js`,
-		"/confirm":     `/assets/confirm.js`,
-		"/unsubscribe": `/assets/unsubscribe.js`,
-		"/privacy":     `Privacy notice`,
+		"/":             `/assets/home.js`,
+		"/confirm":      `/assets/confirm.js`,
+		"/unsubscribe":  `/assets/unsubscribe.js`,
+		"/privacy":      `Privacy notice`,
+		"/manage":       `/assets/manage.js`,
+		"/billing/done": `Thank you!`,
 	} {
 		rec := get(mux, path)
 		body := rec.Body.String()
@@ -75,6 +77,24 @@ func TestPagesRender(t *testing.T) {
 		if strings.Contains(body, "<script>") || strings.Contains(body, " style=") || strings.Contains(body, " onclick=") {
 			t.Errorf("%s: inline script or style; the CSP would block it", path)
 		}
+	}
+}
+
+func TestSignupAndSettingsOfferTheSameChoices(t *testing.T) {
+	mux := serve(t, Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900})
+	home, manage := get(mux, "/").Body.String(), get(mux, "/manage").Body.String()
+	for _, want := range []string{`data-chips="service_types"`, `id="from-picker"`, `id="country-picker"`,
+		`data-chips="work_modes"`, `data-chips="work_types"`, `data-value="ai_training"`, `data-chips="alert_frequency"`} {
+		if !strings.Contains(home, want) || !strings.Contains(manage, want) {
+			t.Errorf("%q must be on both the sign-up form and the settings page", want)
+		}
+	}
+	if !strings.Contains(manage, `id="plan-box"`) || !strings.Contains(manage, `data-chips="method"`) {
+		t.Error("billing on: the settings page needs the plan box")
+	}
+	off := get(serve(t, Site{Name: "TJ", FreePairs: 2, PaidPairs: 6}), "/manage").Body.String()
+	if strings.Contains(off, `id="plan-box"`) {
+		t.Error("billing off: no plan box on the settings page")
 	}
 }
 

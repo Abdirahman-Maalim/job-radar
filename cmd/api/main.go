@@ -99,6 +99,7 @@ func run(logger *slog.Logger) error {
 	mux.Handle("POST /api/manage/link", signupLimiter.Middleware(http.HandlerFunc(manageHandler.RequestLink)))
 	mux.Handle("GET /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Get)))
 	mux.Handle("PUT /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Update)))
+	mux.Handle("PUT /api/alerts", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Alerts)))
 	mux.Handle("DELETE /api/account", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Delete)))
 
 	// Paid plan. Without Paystack settings these answer 503, so the site still works.
