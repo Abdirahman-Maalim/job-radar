@@ -1,0 +1,42 @@
+{{define "base"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="description" content="Interpreting, translation and transcription job alerts in every language pair, the moment they're posted.">
+<title>{{.Title}} · {{.Site.Name}}</title>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="30" height="30"><span>{{.Site.Name}}</span></a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-link" href="/#how">How it works</a>
+      <a class="nav-link" href="/#plans">Plans</a>
+      <a class="nav-link" href="/#faq">FAQ</a>
+      <a class="btn btn-small" href="/#signup">Get free alerts</a>
+    </nav>
+  </div>
+</header>
+<main id="main"
+  data-billing="{{if .Site.Billing}}on{{else}}off{{end}}"
+  data-kenya="{{if .Kenya}}yes{{else}}no{{end}}"
+  data-price-month="{{.Site.PriceMonthKES}}" data-price-year="{{.Site.PriceYearKES}}"
+  data-free-pairs="{{.Site.FreePairs}}" data-paid-pairs="{{.Site.PaidPairs}}">
+{{block "main" .}}{{end}}
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>© {{.Year}} {{.Site.Name}} · We read public careers pages and job boards and link you to the employer.
+       <strong>We never ask you for money or documents to apply.</strong></p>
+    <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/#faq">FAQ</a></nav>
+  </div>
+</footer>
+{{if .Script}}<script type="module" src="/assets/{{.Script}}"></script>{{end}}
+</body>
+</html>{{end}}

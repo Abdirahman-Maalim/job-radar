@@ -61,7 +61,7 @@ func activeUser(t *testing.T, owner, app *pgxpool.Pool) (email, id string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Confirm(ctx, raw); err != nil {
+	if _, err := store.Confirm(ctx, raw); err != nil {
 		t.Fatal(err)
 	}
 	if err := owner.QueryRow(ctx, `SELECT id FROM users WHERE email = $1`, email).Scan(&id); err != nil {

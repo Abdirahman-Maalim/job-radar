@@ -1,0 +1,233 @@
+{{define "main"}}
+<section class="dark hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="badge"><span class="dot"></span>Live from company careers pages and job boards</span>
+      <h1>Every interpreting and translation job, <em>the moment it's posted.</em></h1>
+      <p class="lead">Pick your language pairs once. We read the careers pages of LanguageLine, Propio,
+         Welocalize, RWS and <strong>hundreds of other companies</strong>, and email you only the jobs that fit you.</p>
+      <div class="actions">
+        <a class="btn" href="#signup">Get free job alerts</a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+      <div>
+        <span class="kicker">Popular pairs</span>
+        <div class="pill-row">
+          <span class="pill">English → Spanish</span><span class="pill">English → Somali</span>
+          <span class="pill">English → Arabic</span><span class="pill">English → Swahili</span>
+          <span class="pill">English ↔ ASL</span><span class="pill">French → English</span>
+        </div>
+      </div>
+    </div>
+    <aside class="alert-card" aria-label="Example alert">
+      <div class="alert-head">
+        <div><span class="kicker">Example alert</span><h2>3 new jobs: English → Somali</h2></div>
+        <span class="tag-instant">Instant</span>
+      </div>
+      <div class="job"><b>Somali Interpreter (Remote)</b><span>Example: LanguageLine · Remote, US</span>
+        <div class="job-foot"><em>Interpreting · Freelance · posted today</em><strong>Apply on their site →</strong></div></div>
+      <div class="job"><b>Somali Medical Interpreter</b><span>Example: Propio · Remote</span>
+        <div class="job-foot"><em>Interpreting · Part-time · posted 2 days ago</em><strong>Apply on their site →</strong></div></div>
+      <div class="job"><b>English–Somali Translator</b><span>Example: Welocalize · Remote, worldwide</span>
+        <div class="job-foot"><em>Translation · Freelance · posted 3 days ago</em><strong>Apply on their site →</strong></div></div>
+      <span class="hint">Every alert links straight to the employer. We never ask you for money or documents.</span>
+    </aside>
+  </div>
+</section>
+
+<section class="sources" aria-label="Where the jobs come from">
+  <div class="wrap">
+    <span class="kicker">Jobs from</span>
+    <span class="name">LanguageLine</span><span class="name">Propio</span><span class="name">Welocalize</span>
+    <span class="name">RWS</span><span class="name">TransPerfect</span><span class="name">Lilt</span>
+    <span class="name">Jooble</span><span class="name">Adzuna</span><span class="name">+ hundreds more</span>
+  </div>
+</section>
+
+<section id="how" class="wrap section">
+  <h2 class="section-title">Set it up once. <em>We do the searching.</em></h2>
+  <p class="section-lead">Two minutes to sign up. After that, the jobs come to you.</p>
+  <div class="cards3">
+    <div class="tile"><span class="num">1</span><h3>Pick your languages</h3>
+      <p>Your language pairs, the work you do, and where you can work. Sign languages included.</p></div>
+    <div class="tile"><span class="num">2</span><h3>We watch hundreds of companies</h3>
+      <p>Their own careers pages and trusted job boards, checked every few minutes, day and night.</p></div>
+    <div class="tile"><span class="num">3</span><h3>You apply directly</h3>
+      <p>Each alert links to the employer's own job page. <em>No middleman, no fees.</em></p></div>
+  </div>
+</section>
+
+<section class="wrap why" aria-label="Why TranslationJobs">
+  <div><h3>From the source first</h3><p>Companies' own careers pages first, plus Jooble and Adzuna, with duplicates removed.</p></div>
+  <div><h3>Every language pair</h3><p>From Spanish to Somali, Tigrinya to Tagalog, plus ASL and BSL.</p></div>
+  <div><h3>Only jobs you can take</h3><p>Remote jobs open to your country; on-site jobs in your city.</p></div>
+  <div><h3>Your data stays yours</h3><p>No ads, no tracking. Delete your account in one click.</p></div>
+</section>
+
+<section id="plans" class="plans-wrap section">
+  <div class="wrap">
+    <h2 class="section-title center">Free to start. <em>Instant when it matters.</em></h2>
+    {{if .Site.Billing}}
+    <div class="toggle chips" data-chips="interval" role="group" aria-label="Billing period">
+      <button type="button" class="chip" data-value="month" aria-pressed="true">Monthly</button>
+      <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly · save 11%</button>
+    </div>
+    {{end}}
+    <div class="plans">
+      <div class="plan">
+        <span class="plan-name">Free</span>
+        <span class="price">KES 0</span>
+        <ul class="ticks"><li>{{.Site.FreePairs}} language pairs</li><li>New jobs after a short delay</li><li>Instant, daily or weekly emails</li></ul>
+        <a class="btn btn-outline" href="#signup">Start free</a>
+      </div>
+      <div class="plan plan-paid on-dark">
+        <div class="plan-top"><span class="plan-name">Paid</span><span class="flag">Instant</span></div>
+        {{if .Site.Billing}}
+        <span class="price"><span id="paid-price" data-month="KES {{.Site.PriceMonthKES}}" data-year="KES {{.Site.PriceYearKES}}">KES {{.Site.PriceMonthKES}}</span> <small id="paid-per">/month</small></span>
+        {{else}}
+        <span class="price">Coming soon</span>
+        {{end}}
+        <ul class="ticks">
+          <li>Up to {{.Site.PaidPairs}} language pairs</li>
+          <li>New jobs the moment we find them</li>
+          {{if .Kenya}}<li>Pay with your preferred option: M-Pesa, card or other mobile money</li>
+          {{else}}<li>Pay by card: Visa, Mastercard or American Express</li>{{end}}
+        </ul>
+        {{if .Site.Billing}}
+        <button type="button" class="btn" id="go-instant" aria-expanded="false" aria-controls="pay-choice">Go instant</button>
+        <div class="pay" id="pay-choice" hidden>
+          <span class="pay-title">How would you like to pay?</span>
+          {{if .Kenya}}
+          <button type="button" class="method" data-method="mobile_money"><span><b>M-Pesa</b><small>Quickest in Kenya · <span data-price-label>KES {{.Site.PriceMonthKES}} for a month</span></small></span></button>
+          {{end}}
+          <button type="button" class="method" data-method="card"><span><b>Card</b><small>Visa, Mastercard or Amex · renews automatically</small></span></button>
+          <span class="hint">Next: your languages and email. You pay right after confirming your email.</span>
+        </div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="signup" class="page">
+  <div class="wrap narrow">
+    <div class="card">
+      <form id="signup-form" novalidate>
+        <div class="signup-head"><h2>Get job alerts</h2><span class="step-count" id="step-count" aria-live="polite"></span></div>
+        <div class="progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+        <fieldset class="step" data-step="1">
+          <h3 class="step-title">What work do you do?</h3>
+          <p class="hint">Pick all that fit. You can change this later.</p>
+          <div class="chips" data-chips="service_types" data-multi role="group" aria-label="Work you do">
+            <button type="button" class="chip" data-value="interpreting" aria-pressed="false">Interpreting</button>
+            <button type="button" class="chip" data-value="translation" aria-pressed="false">Translation</button>
+            <button type="button" class="chip" data-value="transcription" aria-pressed="false">Transcription</button>
+            <button type="button" class="chip" data-value="ai_training" aria-pressed="false">AI training &amp; rating</button>
+          </div>
+          <p class="err" data-error="service_types"></p>
+        </fieldset>
+
+        <fieldset class="step" data-step="2">
+          <h3 class="step-title">Your languages <span class="hint" id="pairs-hint"></span></h3>
+          <div class="pair-builder">
+            <div class="picker" id="from-picker" data-label="I work from"></div>
+            <div class="picker" id="to-picker" data-label="Into"></div>
+          </div>
+          <button type="button" class="btn btn-outline btn-small" id="add-pair" disabled>Add this pair</button>
+          <ul class="pairs" id="pairs" aria-live="polite"></ul>
+          <p class="err" data-error="language_pairs"></p>
+        </fieldset>
+
+        <fieldset class="step" data-step="3">
+          <h3 class="step-title">Where and how you work</h3>
+          <div class="picker" id="country-picker" data-label="You live in"></div>
+          <p class="err" data-error="country"></p>
+          <span class="label" id="mode-label">You work</span>
+          <div class="chips" data-chips="work_modes" data-multi role="group" aria-labelledby="mode-label">
+            <button type="button" class="chip" data-value="remote" aria-pressed="false">Remote</button>
+            <button type="button" class="chip" data-value="hybrid" aria-pressed="false">Hybrid</button>
+            <button type="button" class="chip" data-value="onsite" aria-pressed="false">On-site</button>
+          </div>
+          <p class="err" data-error="work_modes"></p>
+          <label class="field" id="city-field" hidden>Your city <span class="hint">for on-site and hybrid jobs</span>
+            <input type="text" name="city" maxlength="100" autocomplete="address-level2"></label>
+          <p class="err" data-error="city"></p>
+          <span class="label" id="type-label">Kind of work</span>
+          <div class="chips" data-chips="work_types" data-multi role="group" aria-labelledby="type-label">
+            <button type="button" class="chip" data-value="freelance" aria-pressed="false">Freelance / contract</button>
+            <button type="button" class="chip" data-value="part_time" aria-pressed="false">Part-time</button>
+            <button type="button" class="chip" data-value="full_time" aria-pressed="false">Full-time</button>
+          </div>
+          <p class="err" data-error="work_types"></p>
+          <div class="picker" id="work-countries-picker" data-label="Also open to remote work for" data-optional></div>
+          <p class="err" data-error="work_countries"></p>
+        </fieldset>
+
+        <fieldset class="step" data-step="4">
+          <h3 class="step-title">Where should we send your jobs?</h3>
+          <label class="field">Your name <input type="text" name="name" maxlength="100" required autocomplete="name"></label>
+          <p class="err" data-error="name"></p>
+          <label class="field">Email <input type="email" name="email" maxlength="254" required autocomplete="email" inputmode="email"></label>
+          <p class="err" data-error="email"></p>
+          <span class="label" id="freq-label">How often?</span>
+          <div class="chips" data-chips="alert_frequency" role="group" aria-labelledby="freq-label">
+            <button type="button" class="chip" data-value="instant" aria-pressed="true">As jobs appear</button>
+            <button type="button" class="chip" data-value="daily" aria-pressed="false">Once a day</button>
+            <button type="button" class="chip" data-value="weekly" aria-pressed="false">Once a week</button>
+          </div>
+          <p class="err" data-error="alert_frequency"></p>
+          {{if .Site.Billing}}
+          <span class="label" id="plan-label">Plan</span>
+          <div class="chips chips-plan" data-chips="plan" role="group" aria-labelledby="plan-label">
+            <button type="button" class="chip" data-value="free" aria-pressed="true">Free<small>KES 0</small></button>
+            <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>KES {{.Site.PriceMonthKES}}</small></button>
+            <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>KES {{.Site.PriceYearKES}}</small></button>
+          </div>
+          <p class="hint">{{if .Kenya}}Pay with M-Pesa, card or other mobile money{{else}}Pay by card{{end}} right after confirming your email.
+             Start with {{.Site.FreePairs}} pairs; add up to {{.Site.PaidPairs}} once you've upgraded.</p>
+          {{end}}
+          <label class="consent"><input type="checkbox" name="consent" required>
+            <span>I agree that {{.Site.Name}} stores these details to email me job alerts, as described in the
+            <a href="/privacy">privacy notice</a>. I can delete them any time.</span></label>
+          <p class="err" data-error="consent"></p>
+        </fieldset>
+
+        <p class="err err-form" id="form-error" role="alert"></p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline back" id="back">Back</button>
+          <button type="button" class="btn next" id="next">Continue</button>
+          <button type="submit" class="btn submit" id="submit">Send me a confirmation email</button>
+        </div>
+      </form>
+      <div id="signup-done" class="notice" hidden role="status" tabindex="-1">
+        <h3>Check your email</h3>
+        <p>We sent you a confirmation link. <em>Your alerts start the moment you open it.</em>
+           Nothing arrived? Check your spam folder.</p>
+        <p id="done-pay" hidden>After confirming, you'll pay with {{if .Kenya}}<strong>M-Pesa, card or other mobile money</strong>{{else}}<strong>your card</strong>{{end}} and go instant straight away.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="wrap section">
+  <h2 class="section-title">Questions</h2>
+  <div class="faq">
+    <details><summary>Is it really free?</summary><p>Yes. The free plan covers {{.Site.FreePairs}} language pairs with a short delay on new jobs. Paid sends them the moment we find them and covers up to {{.Site.PaidPairs}} pairs.</p></details>
+    <details><summary>Do you charge to apply?</summary><p>Never. You apply on the employer's own site. Nobody legitimate asks for money to apply for a job.</p></details>
+    {{if .Kenya}}
+    <details><summary>Can I pay with M-Pesa?</summary><p>Yes: M-Pesa is the quickest way in Kenya, for a month or a year at a time. You can also pay by card, which renews automatically and can be cancelled any time.</p></details>
+    {{else}}
+    <details><summary>How do I pay?</summary><p>By card (Visa, Mastercard or American Express), monthly or yearly. It renews automatically and you can cancel any time from your alert settings.</p></details>
+    {{end}}
+    <details><summary>Which companies do you watch?</summary><p>Hundreds: language companies such as LanguageLine, Propio, Welocalize and RWS on their own careers pages, plus interpreting and translation jobs from job boards like Jooble and Adzuna.</p></details>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Your next interpreting job may already be posted.</h2>
+    <a class="btn btn-black" href="#signup">Get free job alerts</a>
+  </div>
+</section>
+{{end}}

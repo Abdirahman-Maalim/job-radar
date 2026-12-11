@@ -1,0 +1,42 @@
+{{define "main"}}
+<section class="page"><div class="wrap narrow"><article class="card prose">
+  <h1>Privacy notice</h1>
+  <p>{{.Site.Name}} emails translators and interpreters the jobs that match them. This page says what
+     we keep, why, and for how long. In short: only what's needed to send you alerts, and you can delete it
+     any time.</p>
+
+  <h2>What we keep</h2>
+  <ul>
+    <li><strong>Your name and email</strong>, to send you alerts.</li>
+    <li><strong>Your preferences</strong>: language pairs, kind of work, country, city if you gave one,
+        and how often you want emails.</li>
+    <li><strong>Which jobs we sent you</strong>, so you don't get the same job twice. Kept 90 days.</li>
+    <li><strong>Payments</strong>, if you upgrade: date, amount, plan, and the country of your card or
+        mobile wallet. No card numbers: Paystack handles the payment, and we never see your card.
+        We keep payment records for tax, without your name or email.</li>
+  </ul>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>We don't sell or share your details. Employers don't see them: you apply on their own sites.</li>
+    <li>No advertising, no tracking cookies, no analytics scripts on this site.</li>
+  </ul>
+
+  <h2>How long</h2>
+  <ul>
+    <li>Sign-ups that are never confirmed are deleted after 7 days.</li>
+    <li>After you unsubscribe, your details are deleted after 30 days.</li>
+    <li>"Delete my account" removes them at once.</li>
+  </ul>
+
+  <h2>Who helps us</h2>
+  <ul>
+    <li><strong>Paystack</strong> processes payments.</li>
+    <li>An email delivery service sends our emails.</li>
+  </ul>
+
+  <h2>Your choices</h2>
+  <p>Every email has links to change your alerts, unsubscribe, or delete your account.
+  {{if .Site.ContactEmail}}For anything else, write to <a href="mailto:{{.Site.ContactEmail}}">{{.Site.ContactEmail}}</a>.{{else}}For anything else, reply to any of our emails.{{end}}</p>
+</article></div></section>
+{{end}}

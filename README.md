@@ -36,7 +36,7 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 
 | Service | What it does |
 |---|---|
-| `cmd/api` | Sign-up with double opt-in, confirm, unsubscribe; daily clean-up of old data |
+| `cmd/api` | The website (pages embedded in the binary) and its API: sign-up with double opt-in, confirm, unsubscribe, settings, payments; daily clean-up of old data |
 | `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode, countries from the location, work type), closes jobs that disappear |
 | `cmd/matcher` | Matches open jobs to active subscribers by language, service, work mode, work type and location; new subscribers get the last 30 days in two welcome emails |
 | `cmd/notifier` | Emails due matches as a digest, several users at a time; a short lease keeps two copies from emailing the same user at once |
@@ -53,6 +53,21 @@ nobody misses a job because a location couldn't be read.
 type (Lever, Ashby, SmartRecruiters, Breezy, Recruitee, Personio) and from the title ("Part Time",
 "Contract Interpreter"). A job that doesn't say goes to everyone. When neither title nor location
 says how the job is done, specific phrases in the description do ("fully remote", "hybrid role").
+
+## Website
+
+`web/` holds the site's TypeScript and CSS; `make web` type-checks it and builds it with esbuild
+into `internal/web/assets`, which the Go API embeds and serves next to its HTML templates. No
+framework: a few hundred lines of TypeScript, about 20 KB per page, two build dependencies
+(TypeScript and esbuild), installed with `npm ci --ignore-scripts`. Pages are served with a strict
+Content Security Policy (only our own scripts and styles, nothing inline, no third parties), and
+email links carry their token after `#`, which never reaches a server and is removed from the
+address bar as soon as the page reads it. Fonts (Inter and Space Grotesk, OFL) are bundled and
+served from our own domain, so no font service sees our visitors.
+
+Payment options follow the visitor's country: people in Kenya see M-Pesa next to card, everyone
+else sees card. The page uses the country header from the proxy (`VISITOR_COUNTRY_HEADER`), and
+the API independently refuses mobile money for anyone whose sign-up country isn't Kenya.
 
 ## Tech stack
 - **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)
