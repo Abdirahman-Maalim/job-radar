@@ -28,8 +28,8 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
   Ashby, Workable,   ──────────► │   jobs   │ ─────────► │  matches  │ ──────────► email digest
   SmartRecruiters,   classifies  └──────────┘  language, └───────────┘  instant/daily/
   Recruitee, Breezy, languages &               service,                 weekly, with
-  BambooHR,          service type              work mode                one-click unsubscribe
-  Teamtailor,
+  BambooHR,          service type,             work mode,               one-click unsubscribe
+  Teamtailor,        work mode, countries      location
   Personio, Workday,
   UKG
 ```
@@ -37,11 +37,17 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 | Service | What it does |
 |---|---|
 | `cmd/api` | Sign-up with double opt-in, confirm, unsubscribe; daily clean-up of old data |
-| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode), closes jobs that disappear |
-| `cmd/matcher` | Matches open jobs to active subscribers; new subscribers get the last 30 days in two welcome emails |
+| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode, countries from the location), closes jobs that disappear |
+| `cmd/matcher` | Matches open jobs to active subscribers by language, service, work mode and location; new subscribers get the last 30 days in two welcome emails |
 | `cmd/notifier` | Emails due matches as a digest, several users at a time; a short lease keeps two copies from emailing the same user at once |
 | `cmd/discover` | Finds which ATS a company uses (careers-page links first, then name guesses) and prints SQL to review |
 | `cmd/migrate` | Database migrations (goose, embedded in the binary) |
+
+**Location rules.** On-site and hybrid jobs go to people in that country, and in their city when
+they gave one. Remote jobs (or jobs that don't say) go to people in the countries the posting names,
+or who chose those countries under "countries I can work for". A job whose location names no
+country we recognise (a region such as "EMEA", "Worldwide", or plain "Remote") goes to everyone, so
+nobody misses a job because a location couldn't be read.
 
 ## Tech stack
 - **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)

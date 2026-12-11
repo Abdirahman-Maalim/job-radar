@@ -33,6 +33,7 @@ type Job struct {
 	WorkMode     string   // remote, onsite, hybrid or unknown
 	Languages    []string // ISO codes, filled by the classifier
 	ServiceTypes []string // translation, interpreting, transcription, ai_training
+	Countries    []string // ISO codes the location names; empty means not limited to a known country
 	PostedAt     *time.Time
 }
 

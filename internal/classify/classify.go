@@ -22,7 +22,7 @@ var (
 	onsiteRe = regexp.MustCompile(`(?i)\b(on-?site|in-office|in person)\b`)
 )
 
-// Apply fills in ServiceTypes, Languages and (if unknown) WorkMode. Slices are never nil.
+// Apply fills in ServiceTypes, Languages, Countries and (if unknown) WorkMode. Slices are never nil.
 func Apply(j jobs.Job) jobs.Job {
 	j.ServiceTypes = serviceTypes(j.Title, j.Description)
 	j.Languages = []string{}
@@ -38,6 +38,7 @@ func Apply(j jobs.Job) jobs.Job {
 	if j.WorkMode == "" || j.WorkMode == "unknown" {
 		j.WorkMode = workMode(j.Title + " " + j.Location)
 	}
+	j.Countries = Countries(j.Location)
 	return j
 }
 

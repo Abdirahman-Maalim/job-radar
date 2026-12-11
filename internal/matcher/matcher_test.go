@@ -41,6 +41,11 @@ func mustExec(t *testing.T, p *pgxpool.Pool, sql string, args ...any) {
 
 // user creates an active user, confirmed an hour ago, with three pairs added in order.
 func user(t *testing.T, owner *pgxpool.Pool, tag string, paid bool) string {
+	return userAt(t, owner, tag, paid, "KE", "", []string{"remote"}, nil)
+}
+
+// userAt is user with a chosen country, city, work modes and remote-work countries.
+func userAt(t *testing.T, owner *pgxpool.Pool, tag string, paid bool, country, city string, modes, workCountries []string) string {
 	t.Helper()
 	ctx := context.Background()
 	var id string
@@ -51,8 +56,11 @@ func user(t *testing.T, owner *pgxpool.Pool, tag string, paid bool) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { mustExec(t, owner, `DELETE FROM users WHERE id = $1`, id) })
-	mustExec(t, owner, `INSERT INTO user_preferences (user_id, service_types, work_types, work_modes, country)
-		VALUES ($1, '{interpreting}', '{freelance}', '{remote}', 'KE')`, id)
+	if workCountries == nil {
+		workCountries = []string{}
+	}
+	mustExec(t, owner, `INSERT INTO user_preferences (user_id, service_types, work_types, work_modes, country, city, work_countries)
+		VALUES ($1, '{interpreting}', '{freelance}', $2, $3, nullif($4, ''), $5)`, id, modes, country, city, workCountries)
 	for i, l := range []string{"zza", "zzb", "zzc"} {
 		mustExec(t, owner, `INSERT INTO user_language_pairs (user_id, source_lang, target_lang, created_at)
 			VALUES ($1, 'en', $2, now() - make_interval(mins => 10 - $3))`, id, l, i)
@@ -66,18 +74,92 @@ func user(t *testing.T, owner *pgxpool.Pool, tag string, paid bool) string {
 
 // job creates an open interpreting job in one language, first seen just now.
 func job(t *testing.T, owner *pgxpool.Pool, lang string) string {
+	return jobAt(t, owner, lang, "remote", "", nil)
+}
+
+// jobAt is job with a chosen work mode, location and countries.
+func jobAt(t *testing.T, owner *pgxpool.Pool, lang, mode, location string, countries []string) string {
 	t.Helper()
+	if countries == nil {
+		countries = []string{} // the column is NOT NULL; nil would be sent as NULL
+	}
 	fp := make([]byte, 32)
 	_, _ = rand.Read(fp)
 	var id string
 	if err := owner.QueryRow(context.Background(), `
-		INSERT INTO jobs (company_name, source, external_id, url, title, fingerprint, languages, service_types, work_mode)
-		VALUES ('Acme', 'greenhouse', $1, 'https://example.com/job', 'Interpreter', $2, ARRAY[$3], '{interpreting}', 'remote')
-		RETURNING id`, "matcher-test-"+lang+"-"+time.Now().Format("150405.000000"), fp, lang).Scan(&id); err != nil {
+		INSERT INTO jobs (company_name, source, external_id, url, title, fingerprint, languages, service_types,
+		                  work_mode, location, countries)
+		VALUES ('Acme', 'greenhouse', $1, 'https://example.com/job', 'Interpreter', $2, ARRAY[$3], '{interpreting}',
+		        $4, nullif($5, ''), $6)
+		RETURNING id`, "matcher-test-"+lang+"-"+time.Now().Format("150405.000000000"), fp, lang, mode, location, countries).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { mustExec(t, owner, `DELETE FROM jobs WHERE id = $1`, id) })
 	return id
+}
+
+// matched lists "user:job" for every match the test's users got.
+func matched(t *testing.T, owner *pgxpool.Pool, users ...string) map[string]bool {
+	t.Helper()
+	rows, err := owner.Query(context.Background(),
+		`SELECT user_id || ':' || job_id FROM job_matches WHERE user_id = ANY($1)`, users)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			t.Fatal(err)
+		}
+		got[k] = true
+	}
+	return got
+}
+
+func TestLocationDecidesMatches(t *testing.T) {
+	owner, pool := testPools(t)
+	// A works remotely from Kenya and can also work for US clients.
+	a := userAt(t, owner, "remote", false, "KE", "", []string{"remote"}, []string{"US"})
+	// B is in Nairobi and takes on-site and remote work, for Kenya only.
+	b := userAt(t, owner, "nairobi", false, "KE", "Nairobi", []string{"onsite", "remote"}, nil)
+
+	anywhere := jobAt(t, owner, "zza", "remote", "Remote", nil)
+	usRemote := jobAt(t, owner, "zza", "remote", "Remote - US", []string{"US"})
+	nairobi := jobAt(t, owner, "zza", "onsite", "Nairobi, Kenya", []string{"KE"})
+	mombasa := jobAt(t, owner, "zza", "onsite", "Mombasa, Kenya", []string{"KE"})
+	seattle := jobAt(t, owner, "zza", "unknown", "Seattle, WA, USA", []string{"US"})
+	london := jobAt(t, owner, "zza", "onsite", "London, United Kingdom", []string{"GB"})
+
+	if _, err := New(pool, 0).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := matched(t, owner, a, b)
+	want := map[string]bool{
+		a + ":" + anywhere: true, b + ":" + anywhere: true, // open to everyone
+		a + ":" + usRemote: true, // B can't work for the US
+		b + ":" + nairobi:  true, // A doesn't do on-site work
+		a + ":" + seattle:  true, // mode not stated: treated like remote, so country rules
+	}
+	for k := range want {
+		if !got[k] {
+			t.Errorf("missing match %s", name(k, a, b, anywhere, usRemote, nairobi, mombasa, seattle, london))
+		}
+	}
+	for k := range got {
+		if !want[k] {
+			t.Errorf("unexpected match %s", name(k, a, b, anywhere, usRemote, nairobi, mombasa, seattle, london))
+		}
+	}
+}
+
+// name turns "uuid:uuid" into "A:nairobi" for readable failures.
+func name(k string, ids ...string) string {
+	labels := []string{"A", "B", "anywhere", "usRemote", "nairobi", "mombasa", "seattle", "london"}
+	for i, id := range ids {
+		k = strings.ReplaceAll(k, id, labels[i])
+	}
+	return k
 }
 
 func TestPlansDecideDelayAndLanguagePairs(t *testing.T) {

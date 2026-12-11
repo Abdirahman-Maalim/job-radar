@@ -48,8 +48,8 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 			if err := tx.QueryRow(ctx, `
 				INSERT INTO jobs (company_id, company_name, source, external_id, url, title,
 				                  location, description, fingerprint, work_mode, posted_at,
-				                  languages, service_types)
-				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11, $12, $13)
+				                  languages, service_types, countries)
+				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11, $12, $13, $14)
 				ON CONFLICT (source, external_id) DO UPDATE SET
 					company_id    = EXCLUDED.company_id,
 					company_name  = EXCLUDED.company_name,
@@ -62,12 +62,13 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 					posted_at     = coalesce(EXCLUDED.posted_at, jobs.posted_at),
 					languages     = EXCLUDED.languages,
 					service_types = EXCLUDED.service_types,
+					countries     = EXCLUDED.countries,
 					last_seen_at  = now(),
 					closed_at     = NULL
 				RETURNING xmax = 0`,
 				c.ID, j.CompanyName, j.Source, j.ExternalID, j.URL, j.Title,
 				j.Location, j.Description, j.Fingerprint(), j.WorkMode, j.PostedAt,
-				nonNil(j.Languages), nonNil(j.ServiceTypes)).Scan(&inserted); err != nil {
+				nonNil(j.Languages), nonNil(j.ServiceTypes), nonNil(j.Countries)).Scan(&inserted); err != nil {
 				return err
 			}
 			if inserted {
@@ -101,13 +102,13 @@ const reclassifyPage = 500
 func (s *Store) Reclassify(ctx context.Context, fn func(jobs.Job) jobs.Job) (changed int, err error) {
 	type stored struct {
 		ID, Title, Location, Description, WorkMode string
-		Languages, ServiceTypes                    []string
+		Languages, ServiceTypes, Countries         []string
 	}
 	lastID := "00000000-0000-0000-0000-000000000000"
 	for {
 		rows, err := s.pool.Query(ctx, `
 			SELECT id, title, coalesce(location, ''), coalesce(description, ''),
-			       work_mode, languages, service_types
+			       work_mode, languages, service_types, countries
 			FROM jobs
 			WHERE id > $1
 			ORDER BY id
@@ -124,11 +125,11 @@ func (s *Store) Reclassify(ctx context.Context, fn func(jobs.Job) jobs.Job) (cha
 		for _, r := range page {
 			got := fn(jobs.Job{Title: r.Title, Location: r.Location, Description: r.Description, WorkMode: r.WorkMode})
 			if got.WorkMode == r.WorkMode && slices.Equal(got.Languages, r.Languages) &&
-				slices.Equal(got.ServiceTypes, r.ServiceTypes) {
+				slices.Equal(got.ServiceTypes, r.ServiceTypes) && slices.Equal(nonNil(got.Countries), r.Countries) {
 				continue
 			}
-			batch.Queue(`UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4 WHERE id = $1`,
-				r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode)
+			batch.Queue(`UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4, countries = $5 WHERE id = $1`,
+				r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode, nonNil(got.Countries))
 		}
 		if batch.Len() > 0 {
 			// Close reads every result and returns the first error.
