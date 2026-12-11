@@ -36,6 +36,7 @@ export const LANGUAGES: ReadonlyArray<readonly [code: string, name: string]> = [
   ["kea", "Cape Verdean Creole"],
   ["ca", "Catalan"],
   ["ceb", "Cebuano"],
+  ["chr", "Cherokee"],
   ["chk", "Chuukese"],
   ["hr", "Croatian"],
   ["cs", "Czech"],

@@ -22,6 +22,7 @@ var languageNames = map[string]string{
 	"ceb": "Cebuano",
 	"chk": "Chuukese",
 	"ckb": "Sorani",
+	"chr": "Cherokee",
 	"cs":  "Czech",
 	"cy":  "Welsh",
 	"da":  "Danish",

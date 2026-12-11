@@ -36,8 +36,13 @@ func testPools(t *testing.T) (owner, scanner *pgxpool.Pool) {
 // testCompany creates a company that only this test uses, and removes it and its jobs after.
 func testCompany(t *testing.T, owner *pgxpool.Pool) Company {
 	t.Helper()
+	return testCompanyOn(t, owner, "greenhouse")
+}
+
+func testCompanyOn(t *testing.T, owner *pgxpool.Pool, ats string) Company {
+	t.Helper()
 	ctx := context.Background()
-	c := Company{Name: "TEST " + t.Name(), ATS: "greenhouse", Slug: "test-" + time.Now().Format("150405.000000")}
+	c := Company{Name: "TEST " + t.Name() + " " + ats, ATS: ats, Slug: "test-" + time.Now().Format("150405.000000")}
 	if err := owner.QueryRow(ctx, `INSERT INTO companies (name, ats, ats_slug) VALUES ($1, $2, $3) RETURNING id`,
 		c.Name, c.ATS, c.Slug).Scan(&c.ID); err != nil {
 		t.Fatal(err)
@@ -156,5 +161,56 @@ func TestSaveJobsDoesNotTrustAScanThatLostMostJobs(t *testing.T) {
 	}
 	if _, closed, _, err := store.SaveJobs(ctx, c, all[:5]); err != nil || closed != 13 || open() != 5 {
 		t.Fatalf("after the wait: closed=%d open=%d err=%v", closed, open(), err)
+	}
+}
+
+func TestBoardJobsAreNotDuplicatedAndCloseSlowly(t *testing.T) {
+	owner, pool := testPools(t)
+	ctx := context.Background()
+	store := NewStore(pool)
+	employer := testCompany(t, owner)
+	board := testCompanyOn(t, owner, "jooble")
+	// A board lists the employer's jobs under the employer's name.
+	boardJob := func(id, title string) jobs.Job {
+		return jobs.Job{Source: "jooble", ExternalID: board.Slug + "-" + id, CompanyName: employer.Name,
+			URL: "https://jooble.org/desc/" + id, Title: title, Location: "Remote", WorkMode: "remote"}
+	}
+	open := func(source string) (n int) {
+		t.Helper()
+		if err := owner.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE company_id = ANY($1) AND source = $2 AND closed_at IS NULL`,
+			[]string{employer.ID, board.ID}, source).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// The employer's own system already has job A: the board's copy is skipped.
+	if _, _, _, err := store.SaveJobs(ctx, employer, []jobs.Job{job(employer, "a", "Somali Interpreter A")}); err != nil {
+		t.Fatal(err)
+	}
+	added, _, _, err := store.SaveJobs(ctx, board, []jobs.Job{boardJob("a", "Somali Interpreter A"), boardJob("b", "Somali Interpreter B")})
+	if err != nil || added != 1 || open("jooble") != 1 {
+		t.Fatalf("board scan: added=%d open board jobs=%d err=%v", added, open("jooble"), err)
+	}
+	// Job B then appears on the employer's system: the direct listing wins, the board copy closes.
+	if _, _, _, err := store.SaveJobs(ctx, employer, []jobs.Job{job(employer, "a", "Somali Interpreter A"), job(employer, "b", "Somali Interpreter B")}); err != nil {
+		t.Fatal(err)
+	}
+	if open("jooble") != 0 || open("greenhouse") != 2 {
+		t.Fatalf("after the employer listed B: board %d, employer %d open", open("jooble"), open("greenhouse"))
+	}
+
+	// A board job missing from one search isn't gone: it closes only after BoardCloseAfter.
+	if _, _, _, err := store.SaveJobs(ctx, board, []jobs.Job{boardJob("c", "Somali Interpreter C")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, closed, _, err := store.SaveJobs(ctx, board, nil); err != nil || closed != 0 || open("jooble") != 1 {
+		t.Fatalf("missing once: closed=%d open=%d err=%v", closed, open("jooble"), err)
+	}
+	if _, err := owner.Exec(ctx, `UPDATE jobs SET last_seen_at = now() - interval '8 days' WHERE company_id = $1`, board.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, closed, _, err := store.SaveJobs(ctx, board, nil); err != nil || closed != 1 {
+		t.Fatalf("missing for 8 days: closed=%d err=%v", closed, err)
 	}
 }

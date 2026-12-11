@@ -14,11 +14,22 @@ import (
 )
 
 type Company struct {
-	ID   string
-	Name string
-	ATS  string
-	Slug string
+	ID        string
+	Name      string
+	ATS       string
+	Slug      string
+	ScannedAt *time.Time // last finished scan; nil if never
 }
+
+// Job boards (Jooble, Adzuna) list many employers' jobs, often ones we also read from the
+// employer's own careers system. Their jobs are treated a little differently: see SaveJobs.
+var boardSources = []string{"jooble", "adzuna"}
+
+func isBoard(ats string) bool { return slices.Contains(boardSources, ats) }
+
+// BoardCloseAfter: a board's search shows only its best matches, so a job missing from
+// one scan isn't gone. Board jobs close once they haven't been listed for this long.
+var BoardCloseAfter = 7 * 24 * time.Hour
 
 type Store struct{ pool *pgxpool.Pool }
 
@@ -27,7 +38,7 @@ func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 // ActiveCompanies lists the companies on ATS systems we have a source for.
 func (s *Store) ActiveCompanies(ctx context.Context, ats []string) ([]Company, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, name, ats, ats_slug FROM companies
+		SELECT id, name, ats, ats_slug, scanned_at FROM companies
 		WHERE active AND ats = ANY($1)
 		ORDER BY name`, ats)
 	if err != nil {
@@ -43,7 +54,22 @@ func (s *Store) ActiveCompanies(ctx context.Context, ats []string) ([]Company, e
 func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added, closed int, suspicious bool, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		added, closed = 0, 0
+		board := isBoard(c.ATS)
 		for _, j := range list {
+			if board {
+				// The same job from the employer's own careers system, or already from
+				// another board: keep that one, so nobody gets it twice.
+				var twin bool
+				if err := tx.QueryRow(ctx, `
+					SELECT EXISTS (SELECT 1 FROM jobs WHERE fingerprint = $1 AND closed_at IS NULL
+					                 AND NOT (source = $2 AND external_id = $3))`,
+					j.Fingerprint(), j.Source, j.ExternalID).Scan(&twin); err != nil {
+					return err
+				}
+				if twin {
+					continue
+				}
+			}
 			// xmax = 0 only on a row this statement inserted, so it tells new from updated.
 			var inserted bool
 			if err := tx.QueryRow(ctx, `
@@ -81,6 +107,29 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 				added++
 			}
 		}
+		if board {
+			tag, err := tx.Exec(ctx, `
+				UPDATE jobs SET closed_at = now()
+				WHERE company_id = $1 AND closed_at IS NULL
+				  AND last_seen_at < now() - make_interval(secs => $2)`, c.ID, BoardCloseAfter.Seconds())
+			if err != nil {
+				return err
+			}
+			closed = int(tag.RowsAffected())
+			return nil
+		}
+		// A job a board found first now shows up on the employer's own system: keep this
+		// one (the direct link) and close the board's copy.
+		fps := make([][]byte, len(list))
+		for i, j := range list {
+			fps[i] = j.Fingerprint()
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE jobs SET closed_at = now()
+			WHERE source = ANY($1) AND closed_at IS NULL AND fingerprint = ANY($2)`, boardSources, fps); err != nil {
+			return err
+		}
+
 		// now() is fixed for the whole transaction, so every job seen above has
 		// last_seen_at = now(); anything older is no longer listed and gets closed.
 		//
@@ -117,6 +166,13 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 const massCloseMinOpen = 10
 
 var MassCloseWait = 3 * 24 * time.Hour
+
+// MarkScanned records a finished scan, so boards are scanned only as often as their
+// request limits allow.
+func (s *Store) MarkScanned(ctx context.Context, companyID string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE companies SET scanned_at = now() WHERE id = $1`, companyID)
+	return err
+}
 
 // reclassifyPage is how many jobs Reclassify reads and updates per round trip.
 const reclassifyPage = 500

@@ -45,6 +45,7 @@ type ConfirmData struct {
 
 type DigestJob struct {
 	Title, Company, Meta, URL string // Meta: "Nairobi · remote · posted today"
+	Via, ViaURL               string // the job board it came from, if any: "Adzuna"
 }
 
 type DigestData struct {

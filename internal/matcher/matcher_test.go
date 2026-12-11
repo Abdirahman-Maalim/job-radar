@@ -222,3 +222,48 @@ func TestPlansDecideDelayAndLanguagePairs(t *testing.T) {
 		}
 	}
 }
+
+// englishJob is an English-only job of the given service type, for country ZZ only, so it
+// can't match anyone outside this test in a shared database.
+func englishJob(t *testing.T, owner *pgxpool.Pool, service string) string {
+	t.Helper()
+	fp := make([]byte, 32)
+	_, _ = rand.Read(fp)
+	var id string
+	if err := owner.QueryRow(context.Background(), `
+		INSERT INTO jobs (company_name, source, external_id, url, title, fingerprint, languages, service_types,
+		                  work_mode, countries)
+		VALUES ('Acme', 'greenhouse', $1, 'https://example.com/job', 'Rater - English (ZZ)', $2, '{en}', ARRAY[$3],
+		        'remote', '{ZZ}')
+		RETURNING id`, "matcher-test-en-"+service+"-"+time.Now().Format("150405.000000000"), fp, service).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { mustExec(t, owner, `DELETE FROM jobs WHERE id = $1`, id) })
+	return id
+}
+
+func TestEnglishOnlyJobsGoOnlyToThoseWhoChoseThatWork(t *testing.T) {
+	owner, pool := testPools(t)
+	// rater: AI training ticked, English in a pair. interp: interpreting only.
+	rater := userAt(t, owner, "rater", false, "ZZ", "", []string{"remote"}, nil)
+	mustExec(t, owner, `UPDATE user_preferences SET service_types = '{interpreting,ai_training}' WHERE user_id = $1`, rater)
+	interp := userAt(t, owner, "interp", false, "ZZ", "", []string{"remote"}, nil)
+	// noEnglish: AI training ticked, but no English in any pair.
+	noEnglish := userAt(t, owner, "noenglish", false, "ZZ", "", []string{"remote"}, nil)
+	mustExec(t, owner, `UPDATE user_preferences SET service_types = '{ai_training}' WHERE user_id = $1`, noEnglish)
+	mustExec(t, owner, `UPDATE user_language_pairs SET source_lang = 'zzd' WHERE user_id = $1`, noEnglish)
+
+	rating := englishJob(t, owner, "ai_training")
+	translation := englishJob(t, owner, "translation")
+	if _, err := New(pool, 0).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := matched(t, owner, rater, interp, noEnglish)
+	if !got[rater+":"+rating] {
+		t.Error("the rater didn't get the English rating job")
+	}
+	if len(got) != 1 {
+		t.Errorf("want only that one match, got %d (an English-only translation job must reach nobody: %v)",
+			len(got), got[rater+":"+translation])
+	}
+}

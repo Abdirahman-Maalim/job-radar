@@ -58,8 +58,14 @@ func Digest(site emails.Site, to string, list []Job, unsubToken, manageToken str
 		for _, m := range meta {
 			b.WriteString(" | " + m)
 		}
-		b.WriteString("\n   " + j.URL + "\n\n")
-		htmlJobs[i] = emails.DigestJob{Title: j.Title, Company: j.Company, Meta: strings.Join(meta, " · "), URL: j.URL}
+		b.WriteString("\n   " + j.URL + "\n")
+		via, viaURL := boardCredit(j.Source)
+		if via != "" {
+			b.WriteString("   via " + via + " (" + viaURL + ")\n")
+		}
+		b.WriteString("\n")
+		htmlJobs[i] = emails.DigestJob{Title: j.Title, Company: j.Company, Meta: strings.Join(meta, " · "), URL: j.URL,
+			Via: via, ViaURL: viaURL}
 	}
 	b.WriteString("Apply on the company's own site. We never ask you for money or documents.\n\n")
 	b.WriteString("You get these emails because you signed up for job alerts.\n")
@@ -81,4 +87,16 @@ func Digest(site emails.Site, to string, list []Job, unsubToken, manageToken str
 		Jobs: htmlJobs, Footer: emails.Footer{ManageURL: manageURL, UnsubURL: unsubURL,
 			Why: "You get these emails because you signed up for job alerts."}})
 	return msg
+}
+
+// boardCredit names the job board a listing came from, linked to its site, as the
+// boards ask (Adzuna's terms: each listing labelled "Adzuna", linked to adzuna.co.uk).
+func boardCredit(source string) (name, link string) {
+	switch source {
+	case "adzuna":
+		return "Adzuna", "https://www.adzuna.co.uk"
+	case "jooble":
+		return "Jooble", "https://jooble.org"
+	}
+	return "", ""
 }
