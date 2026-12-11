@@ -51,7 +51,9 @@ func run(logger *slog.Logger) error {
 
 	// Claim the port before starting anything in the background: if it's taken, stop
 	// here with one clear error instead of background work failing on a closed pool.
-	ln, err := net.Listen("tcp", ":"+cfg.Port)
+	// All interfaces on purpose: in a container the proxy reaches the API from outside it,
+	// and only the proxy can (Kubernetes network policy, step 17).
+	ln, err := net.Listen("tcp", ":"+cfg.Port) // #nosec G102 -- see above
 	if err != nil {
 		return err
 	}
