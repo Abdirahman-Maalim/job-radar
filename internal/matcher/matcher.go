@@ -80,6 +80,17 @@ JOIN jobs j
 	AND j.service_types && p.service_types
 	AND j.languages && ul.langs
 	AND (j.work_mode = 'unknown' OR j.work_mode = ANY (p.work_modes))
+	-- Where the job is. No known country means open to everyone (a region, "Remote", or
+	-- a place we couldn't read), so nobody misses a job because of our parsing.
+	AND (cardinality(j.countries) = 0
+	     OR CASE WHEN j.work_mode IN ('onsite', 'hybrid')
+	             -- Being there in person: their own country, and their city when they gave one.
+	             THEN p.country = ANY (j.countries)
+	                  AND (coalesce(p.city, '') = ''
+	                       OR position(lower(p.city) IN lower(coalesce(j.location, ''))) > 0)
+	             -- Remote (or not stated): their country, or a country they can work for.
+	             ELSE j.countries && (ARRAY[p.country] || p.work_countries)
+	        END)
 	AND j.first_seen_at >= u.confirmed_at - make_interval(secs => $2)
 	AND j.first_seen_at >= now() - make_interval(secs => $3)
 WHERE u.status = 'active'
