@@ -42,6 +42,7 @@ func run(logger *slog.Logger) error {
 	perSecond := flag.Float64("rate", 2, "probes per second to each ATS (0.2-10); Workable is always slower")
 	retryFile := flag.String("retry-file", "", "also write the companies that could not be checked here, in watch-list format")
 	pauseAfter := flag.Int("pause-after", 3, "stop probing an ATS after this many unclear answers in a row (0 = never)")
+	linksOnly := flag.Bool("links-only", false, "only follow links on careers pages; skip the name guesses (fast)")
 	flag.Parse()
 	if *workers < 1 || *workers > 8 {
 		return errors.New("-workers must be between 1 and 8")
@@ -62,7 +63,8 @@ func run(logger *slog.Logger) error {
 	// after a pause, so a busy API doesn't turn a real board into a miss.
 	client := sources.NewClient()
 	var mu sync.Mutex
-	unclear := map[string]int{} // unclear probes per ATS, for the summary
+	unclear := map[string]int{}     // unclear probes per ATS, for the summary
+	unsupported := map[string]int{} // companies per careers system we can't read yet
 	finder := &discover.Finder{
 		Pages:  client,
 		Limits: discover.NewLimits(*perSecond),
@@ -73,6 +75,7 @@ func run(logger *slog.Logger) error {
 			logger.Warn("probe unclear", "ats", ats, "slug", slug, "err", err.Error())
 		},
 		PauseAfter: *pauseAfter,
+		LinksOnly:  *linksOnly,
 		OnPause: func(ats string) {
 			logger.Warn("ats paused for the rest of this run: it keeps refusing; its companies go on the retry list", "ats", ats)
 		},
@@ -116,6 +119,15 @@ func run(logger *slog.Logger) error {
 				default:
 					logger.Info("not found", "company", list[i].Name)
 				}
+				if status != discover.Found && len(res.Unsupported) > 0 {
+					mu.Lock()
+					for _, name := range res.Unsupported {
+						unsupported[name]++
+					}
+					mu.Unlock()
+					logger.Info("careers page uses a system we can't read yet", "company", list[i].Name,
+						"systems", strings.Join(res.Unsupported, ","))
+				}
 			}
 		}()
 	}
@@ -139,6 +151,7 @@ feed:
 		}
 	}
 	logger.Info("discovery finished", "companies", len(list), "unclear_probes_by_ats", unclear,
+		"unsupported_systems", unsupported,
 		"duration_s", int(time.Since(start).Seconds()))
 	if ctx.Err() != nil {
 		return errors.New("interrupted: partial results written")

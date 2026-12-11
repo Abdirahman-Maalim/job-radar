@@ -116,3 +116,27 @@ func TestParseJoobleKeys(t *testing.T) {
 		t.Error("empty must mean no keys")
 	}
 }
+
+func TestLocalSearchWords(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Keywords string `json:"keywords"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		got = append(got, req.Keywords)
+		_, _ = w.Write([]byte(`{"jobs":[]}`))
+	}))
+	defer srv.Close()
+	b := Jooble{Client: testClient(), Keys: map[string]string{"de": fakeKey, "gb": fakeKey}, BaseURL: srv.URL}
+	if _, err := b.Fetch(context.Background(), "x", "de"); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(BoardQueries)+2 || got[len(got)-2] != "Dolmetscher" || got[len(got)-1] != "Übersetzer" {
+		t.Fatalf("Germany searched %q", got)
+	}
+	got = nil
+	if _, err := b.Fetch(context.Background(), "x", "gb"); err != nil || len(got) != len(BoardQueries) {
+		t.Fatalf("UK searched %q (%v)", got, err)
+	}
+}
