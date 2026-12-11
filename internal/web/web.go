@@ -43,10 +43,12 @@ type page struct{ file, title, script string }
 
 // pages maps a URL path to its template, title and script.
 var pages = map[string]page{
-	"/":            {"index", "Translation and interpreting jobs in your inbox", "home.js"},
-	"/confirm":     {"confirm", "Confirm your email", "confirm.js"},
-	"/unsubscribe": {"unsubscribe", "Unsubscribe", "unsubscribe.js"},
-	"/privacy":     {"privacy", "Privacy", ""},
+	"/":             {"index", "Translation and interpreting jobs in your inbox", "home.js"},
+	"/confirm":      {"confirm", "Confirm your email", "confirm.js"},
+	"/unsubscribe":  {"unsubscribe", "Unsubscribe", "unsubscribe.js"},
+	"/privacy":      {"privacy", "Privacy", ""},
+	"/manage":       {"manage", "My alerts", "manage.js"},
+	"/billing/done": {"billing-done", "Thank you", ""},
 }
 
 // requiredAssets must exist besides each page's script.
@@ -105,7 +107,7 @@ func newHandler(site Site, fsys fs.FS) (*Handler, error) {
 		}
 	}
 	for route, p := range pages {
-		t, err := template.ParseFS(fsys, "templates/base.html", "templates/"+p.file+".html")
+		t, err := template.ParseFS(fsys, "templates/base.html", "templates/partials.html", "templates/"+p.file+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: parse %s: %w", p.file, err)
 		}

@@ -184,6 +184,38 @@ func TestDeleteRemovesEverything(t *testing.T) {
 	}
 }
 
+func TestAlertsTurnOffAndOnAgain(t *testing.T) {
+	owner, app := testPools(t)
+	_, id := activeUser(t, owner, app)
+	h := newHandler(app, make(chanMailer, 1))
+	tok := Sign(secret, id, time.Now().Add(time.Hour))
+	status := func() (s string) {
+		if err := owner.QueryRow(context.Background(), `SELECT status FROM users WHERE id = $1`, id).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	for _, step := range []struct{ body, want string }{
+		{`{"on":false}`, "unsubscribed"},
+		{`{"on":false}`, "unsubscribed"}, // twice is fine
+		{`{"on":true}`, "active"},
+	} {
+		if rec := call(h.Alerts, "PUT", tok, step.body); rec.Code != http.StatusOK || status() != step.want {
+			t.Fatalf("%s: %d %s, status %s", step.body, rec.Code, rec.Body, status())
+		}
+	}
+	if rec := call(h.Alerts, "PUT", tok, `{}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("no on/off: %d", rec.Code)
+	}
+	// A pending sign-up can't be switched on with a settings link: it must confirm first.
+	if _, err := owner.Exec(context.Background(), `UPDATE users SET status = 'pending' WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if rec := call(h.Alerts, "PUT", tok, `{"on":true}`); rec.Code != http.StatusUnauthorized || status() != "pending" {
+		t.Fatalf("pending: %d, status %s", rec.Code, status())
+	}
+}
+
 func TestNoValidTokenNoAccess(t *testing.T) {
 	owner, app := testPools(t)
 	_, id := activeUser(t, owner, app)
@@ -193,7 +225,7 @@ func TestNoValidTokenNoAccess(t *testing.T) {
 		"expired": Sign(secret, id, time.Now().Add(-time.Minute)),
 		"garbage": "not-a-token",
 	} {
-		for _, hf := range []http.HandlerFunc{h.Get, h.Update, h.Delete} {
+		for _, hf := range []http.HandlerFunc{h.Get, h.Update, h.Delete, h.Alerts} {
 			if rec := call(hf, "GET", tok, `{}`); rec.Code != http.StatusUnauthorized {
 				t.Errorf("%s token: got %d", name, rec.Code)
 			}

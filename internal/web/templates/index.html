@@ -116,53 +116,7 @@
         <div class="signup-head"><h2>Get job alerts</h2><span class="step-count" id="step-count" aria-live="polite"></span></div>
         <div class="progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
 
-        <fieldset class="step" data-step="1">
-          <h3 class="step-title">What work do you do?</h3>
-          <p class="hint">Pick all that fit. You can change this later.</p>
-          <div class="chips" data-chips="service_types" data-multi role="group" aria-label="Work you do">
-            <button type="button" class="chip" data-value="interpreting" aria-pressed="false">Interpreting</button>
-            <button type="button" class="chip" data-value="translation" aria-pressed="false">Translation</button>
-            <button type="button" class="chip" data-value="transcription" aria-pressed="false">Transcription</button>
-            <button type="button" class="chip" data-value="ai_training" aria-pressed="false">AI training &amp; rating</button>
-          </div>
-          <p class="err" data-error="service_types"></p>
-        </fieldset>
-
-        <fieldset class="step" data-step="2">
-          <h3 class="step-title">Your languages <span class="hint" id="pairs-hint"></span></h3>
-          <div class="pair-builder">
-            <div class="picker" id="from-picker" data-label="I work from"></div>
-            <div class="picker" id="to-picker" data-label="Into"></div>
-          </div>
-          <button type="button" class="btn btn-outline btn-small" id="add-pair" disabled>Add this pair</button>
-          <ul class="pairs" id="pairs" aria-live="polite"></ul>
-          <p class="err" data-error="language_pairs"></p>
-        </fieldset>
-
-        <fieldset class="step" data-step="3">
-          <h3 class="step-title">Where and how you work</h3>
-          <div class="picker" id="country-picker" data-label="You live in"></div>
-          <p class="err" data-error="country"></p>
-          <span class="label" id="mode-label">You work</span>
-          <div class="chips" data-chips="work_modes" data-multi role="group" aria-labelledby="mode-label">
-            <button type="button" class="chip" data-value="remote" aria-pressed="false">Remote</button>
-            <button type="button" class="chip" data-value="hybrid" aria-pressed="false">Hybrid</button>
-            <button type="button" class="chip" data-value="onsite" aria-pressed="false">On-site</button>
-          </div>
-          <p class="err" data-error="work_modes"></p>
-          <label class="field" id="city-field" hidden>Your city <span class="hint">for on-site and hybrid jobs</span>
-            <input type="text" name="city" maxlength="100" autocomplete="address-level2"></label>
-          <p class="err" data-error="city"></p>
-          <span class="label" id="type-label">Kind of work</span>
-          <div class="chips" data-chips="work_types" data-multi role="group" aria-labelledby="type-label">
-            <button type="button" class="chip" data-value="freelance" aria-pressed="false">Freelance / contract</button>
-            <button type="button" class="chip" data-value="part_time" aria-pressed="false">Part-time</button>
-            <button type="button" class="chip" data-value="full_time" aria-pressed="false">Full-time</button>
-          </div>
-          <p class="err" data-error="work_types"></p>
-          <div class="picker" id="work-countries-picker" data-label="Also open to remote work for" data-optional></div>
-          <p class="err" data-error="work_countries"></p>
-        </fieldset>
+        {{template "prefs-fields" .}}
 
         <fieldset class="step" data-step="4">
           <h3 class="step-title">Where should we send your jobs?</h3>

@@ -69,6 +69,12 @@ Payment options follow the visitor's country: people in Kenya see M-Pesa next to
 else sees card. The page uses the country header from the proxy (`VISITOR_COUNTRY_HEADER`), and
 the API independently refuses mobile money for anyone whose sign-up country isn't Kenya.
 
+**My alerts** (`/manage`) opens from the link in every alert email. People change their
+languages and settings, go instant or add M-Pesa time, update or cancel their card on Paystack,
+stop or restart alerts, and delete all their data. There are no accounts or passwords: the
+signed link is the key, it lives only in the page's memory, and anyone without one can ask for
+a fresh link by email (the answer never shows whether an address is subscribed).
+
 ## Tech stack
 - **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)
 - **PostgreSQL 17**

@@ -7,20 +7,7 @@
     <div id="upgrade" hidden>
       <h2>Want jobs <em>the moment</em> we find them?</h2>
       <p>The paid plan sends new jobs instantly and covers up to {{.Site.PaidPairs}} language pairs.</p>
-      <span class="label" id="u-plan-label">Plan</span>
-      <div class="chips chips-plan chips-2" data-chips="plan" role="group" aria-labelledby="u-plan-label">
-        <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>KES {{.Site.PriceMonthKES}}</small></button>
-        <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>KES {{.Site.PriceYearKES}}</small></button>
-      </div>
-      <span class="label" id="u-method-label">Pay with</span>
-      <!-- M-Pesa is shown only to people who live in Kenya (the country they gave at sign-up). -->
-      <div class="chips chips-plan chips-2" data-chips="method" role="group" aria-labelledby="u-method-label">
-        <button type="button" class="chip" data-value="mobile_money" aria-pressed="false" hidden>M-Pesa<small>Quickest in Kenya</small></button>
-        <button type="button" class="chip" data-value="card" aria-pressed="false">Card<small>Visa, Mastercard, Amex</small></button>
-      </div>
-      <p class="hint" id="method-hint"></p>
-      <p class="err err-form" id="pay-error" role="alert"></p>
-      <button type="button" class="btn btn-block" id="pay" disabled>Continue to payment</button>
+      {{template "upgrade-choice" .}}
       <p class="hint center">Or stay on the free plan: you don't need to do anything.</p>
     </div>
   </div>

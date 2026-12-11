@@ -240,3 +240,24 @@ input:focus { border-color: var(--black); outline: none; box-shadow: 0 0 0 3px r
 .foot nav { display: flex; gap: 1.25rem; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* Settings page (/manage) and the thank-you page */
+#settings > .card + .card, #settings > .card + .card[hidden] + .card { margin-top: 1.25rem; }
+.card h2 { margin: 0 0 0.6rem; font-size: 1.5rem; }
+.card h3 { font-size: 1.15rem; }
+.card hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+.row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.notice-warn { background: #fff6e5; margin-top: 1rem; }
+.saved { color: var(--green-ink); font-weight: 600; min-height: 1.4em; margin: 0.4rem 0; }
+#prefs-form .step:first-of-type { border-top: 1px solid var(--line); padding-top: 1.6rem; }
+#prefs-form > h2 + .step { border-top: 0; padding-top: 0.5rem; }
+.danger h2 { color: var(--red); }
+.btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #a51f1f; border-color: #a51f1f; color: #fff; }
+.btn-outline.btn-danger { background: var(--paper); color: var(--red); border-color: var(--red); }
+.btn-outline.btn-danger:hover:not(:disabled) { background: var(--red); color: #fff; }
+#upgrade { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+@media (max-width: 720px) {
+  .row .btn { flex: 1 1 100%; }
+}
+.top .btn-small { white-space: nowrap; }

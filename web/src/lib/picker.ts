@@ -119,6 +119,14 @@ export class Picker {
     return this.chosen[0] ?? "";
   }
 
+  /** Chooses exactly these values (unknown ones are ignored), e.g. from saved settings. */
+  set(values: readonly string[]): void {
+    const known = values.filter((v) => this.byValue.has(v));
+    this.chosen = this.cfg.multi ? known.slice(0, this.cfg.max ?? known.length) : known.slice(0, 1);
+    this.render();
+    for (const fn of this.listeners) fn();
+  }
+
   clear(): void {
     this.chosen = [];
     this.render();

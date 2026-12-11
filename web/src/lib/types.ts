@@ -42,10 +42,22 @@ export interface ApiErrors {
   error?: string;
 }
 
-/** The part of GET /api/preferences the pages use. */
+/** GET /api/preferences. The plan fields are read-only: set by payments, never by PUT. */
 export interface Preferences {
+  email: string;
+  name: string;
+  status: "active" | "unsubscribed";
+  service_types: ServiceType[];
+  language_pairs: LanguagePair[];
+  work_types: WorkType[];
+  work_modes: WorkMode[];
   country: string;
+  city: string;
+  work_countries: string[];
+  alert_frequency: Frequency;
   plan: "free" | "paid";
+  paid_until?: string;
+  max_language_pairs: number;
   upgrade_available: boolean;
 }
 
