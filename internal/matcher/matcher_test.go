@@ -267,3 +267,43 @@ func TestEnglishOnlyJobsGoOnlyToThoseWhoChoseThatWork(t *testing.T) {
 			len(got), got[rater+":"+translation])
 	}
 }
+
+// A user deleting their account while the matcher runs must not fail the round. The
+// delete is held open in a transaction, so the matcher still sees the user, then has to
+// wait on them, and finds them gone when the delete commits.
+func TestAccountDeletedDuringARunDoesNotFailIt(t *testing.T) {
+	owner, pool := testPools(t)
+	ctx := context.Background()
+	gone := user(t, owner, "gone", false)
+	stays := user(t, owner, "stays", false)
+	j := job(t, owner, "zza")
+
+	tx, err := owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, gone); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := New(pool, 0).Run(ctx)
+		done <- err
+	}()
+	time.Sleep(300 * time.Millisecond) // let the matcher reach the deleted user and wait on it
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the run failed: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the run did not finish")
+	}
+	if got := matched(t, owner, stays); !got[stays+":"+j] {
+		t.Error("the user who stayed didn't get the job")
+	}
+}
