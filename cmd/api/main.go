@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/billing"
 	"github.com/Abdirahman-Maalim/job-radar/internal/cleanup"
 	"github.com/Abdirahman-Maalim/job-radar/internal/config"
 	"github.com/Abdirahman-Maalim/job-radar/internal/db"
@@ -67,6 +68,9 @@ func run(logger *slog.Logger) error {
 	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Logger: logger}
 	manageHandler := &manage.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Mailer: signupHandler.Mailer,
 		BaseURL: cfg.Mail.PublicBaseURL, Logger: logger}
+	if cfg.Billing != nil {
+		manageHandler.BillingCountries = cfg.Billing.Countries
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
@@ -79,6 +83,23 @@ func run(logger *slog.Logger) error {
 	mux.Handle("GET /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Get)))
 	mux.Handle("PUT /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Update)))
 	mux.Handle("DELETE /api/account", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Delete)))
+
+	// Paid plan. Without Paystack settings these answer 503, so the site still works.
+	if cfg.Billing != nil {
+		billingHandler := &billing.Handler{Pool: pool, Config: cfg.Billing, Secret: cfg.UnsubscribeSecret,
+			Paystack: billing.NewPaystack(cfg.Billing.SecretKey, cfg.Billing.PaystackURL),
+			BaseURL:  cfg.Mail.PublicBaseURL, Logger: logger}
+		mux.Handle("POST /api/billing/checkout", tokenLimiter.Middleware(http.HandlerFunc(billingHandler.Checkout)))
+		mux.Handle("POST /api/billing/manage", tokenLimiter.Middleware(http.HandlerFunc(billingHandler.Manage)))
+		// No per-IP limit: every Paystack event comes from the same few addresses, and
+		// the signature check rejects anything else before touching the database.
+		mux.HandleFunc("POST /api/webhooks/paystack", billingHandler.Webhook)
+		logger.Info("billing enabled", "countries", cfg.Billing.Countries)
+	} else {
+		for _, route := range []string{"POST /api/billing/checkout", "POST /api/billing/manage", "POST /api/webhooks/paystack"} {
+			mux.HandleFunc(route, billingOff)
+		}
+	}
 
 	handler := httpx.Chain(mux,
 		httpx.RealIP(cfg.TrustedProxyHeader),
@@ -137,6 +158,10 @@ func readyz(pool *pgxpool.Pool, logger *slog.Logger) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, `{"status":"ok"}`)
 	}
+}
+
+func billingOff(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusServiceUnavailable, `{"error":"the paid plan isn't available yet"}`)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body string) {

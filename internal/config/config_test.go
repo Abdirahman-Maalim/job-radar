@@ -17,6 +17,16 @@ func setBaseEnv(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "")
 	t.Setenv("SMTP_ADDR", "")
 	t.Setenv("MAIL_FROM", "")
+	t.Setenv("PAYSTACK_SECRET_KEY", "")
+}
+
+func setBillingEnv(t *testing.T, key string) {
+	t.Setenv("PAYSTACK_SECRET_KEY", key)
+	t.Setenv("PAYSTACK_PLAN_MONTHLY", "PLN_monthly123")
+	t.Setenv("PAYSTACK_PLAN_YEARLY", "PLN_yearly1234")
+	t.Setenv("PAYSTACK_PRICE_MONTHLY_KES", "650")
+	t.Setenv("PAYSTACK_PRICE_YEARLY_KES", "6900")
+	t.Setenv("BILLING_COUNTRIES", "ke, ug,KE")
 }
 
 func TestLoadDefaults(t *testing.T) {
@@ -117,5 +127,55 @@ func TestPortIsValidated(t *testing.T) {
 	t.Setenv("PORT", "9090")
 	if c, err := Load(); err != nil || c.Port != "9090" {
 		t.Fatalf("PORT=9090: port=%q err=%v", c.Port, err)
+	}
+}
+
+func TestBillingIsOffWithoutAKey(t *testing.T) {
+	setBaseEnv(t)
+	c, err := Load()
+	if err != nil || c.Billing != nil {
+		t.Fatalf("billing = %+v, err = %v", c.Billing, err)
+	}
+}
+
+func TestBillingLoads(t *testing.T) {
+	setBaseEnv(t)
+	setBillingEnv(t, "sk_test_abc")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := c.Billing
+	if b.Plans["month"] != "PLN_monthly123" || b.PricesKES["year"] != 6900 ||
+		strings.Join(b.Countries, ",") != "KE,UG" || b.PaystackURL != "https://api.paystack.co" {
+		t.Fatalf("got %+v", b)
+	}
+}
+
+func TestBillingRejects(t *testing.T) {
+	for name, tc := range map[string]struct{ env, key, setting, value string }{
+		"live key in development": {"", "sk_live_abc", "", ""},
+		"test key in production":  {"production", "sk_test_abc", "", ""},
+		"bad plan code":           {"", "sk_test_abc", "PAYSTACK_PLAN_MONTHLY", "monthly"},
+		"same plan twice":         {"", "sk_test_abc", "PAYSTACK_PLAN_YEARLY", "PLN_monthly123"},
+		"missing price":           {"", "sk_test_abc", "PAYSTACK_PRICE_YEARLY_KES", ""},
+		"price in cents":          {"", "sk_test_abc", "PAYSTACK_PRICE_MONTHLY_KES", "65000.5"},
+		"no countries":            {"", "sk_test_abc", "BILLING_COUNTRIES", " , "},
+		"country name":            {"", "sk_test_abc", "BILLING_COUNTRIES", "Kenya"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setBaseEnv(t)
+			setBillingEnv(t, tc.key)
+			if tc.setting != "" {
+				t.Setenv(tc.setting, tc.value)
+			}
+			b, err := LoadBilling(tc.env)
+			if err == nil {
+				t.Fatalf("accepted: %+v", b)
+			}
+			if strings.Contains(err.Error(), "sk_") && strings.Contains(err.Error(), "abc") {
+				t.Fatalf("error leaks the key: %v", err)
+			}
+		})
 	}
 }

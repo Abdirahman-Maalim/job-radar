@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +28,8 @@ type Handler struct {
 	BaseURL string
 	Logger  *slog.Logger
 	Now     func() time.Time // tests; nil means time.Now
+	// Where the paid plan is sold; empty when billing is off.
+	BillingCountries []string
 }
 
 // Preferences is what GET returns and PUT accepts (PUT also needs "consent": true).
@@ -46,7 +49,15 @@ type Preferences struct {
 	Plan             string     `json:"plan"` // "free" or "paid"
 	PaidUntil        *time.Time `json:"paid_until,omitempty"`
 	MaxLanguagePairs int        `json:"max_language_pairs"`
+	// True when the page should offer an upgrade: sold in their country, and no card
+	// subscription that already renews.
+	UpgradeAvailable bool `json:"upgrade_available"`
 }
+
+// RenewingSQL is true while a user has a card subscription that will charge again.
+const RenewingSQL = `SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = $1
+	AND provider = 'paystack' AND provider_sub_code IS NOT NULL
+	AND status IN ('active', 'attention') AND NOT cancel_at_period_end)`
 
 var errNoAccess = map[string]string{"error": "this link is invalid or has expired"}
 
@@ -158,6 +169,13 @@ func (h *Handler) load(ctx context.Context, id string) (Preferences, error) {
 	if st.Paid {
 		p.PaidUntil = st.PaidUntil
 	}
+	if slices.Contains(h.BillingCountries, p.Country) {
+		var renewing bool
+		if err := h.Pool.QueryRow(ctx, RenewingSQL, id).Scan(&renewing); err != nil {
+			return p, err
+		}
+		p.UpgradeAvailable = !renewing
+	}
 	return p, nil
 }
 
@@ -207,6 +225,19 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.user(w, r)
 	if !ok {
+		return
+	}
+	// A card subscription keeps charging on Paystack's side, so it must be cancelled
+	// first (from the manage page); the paid time left is lost with the account.
+	var renewing bool
+	if err := h.Pool.QueryRow(r.Context(), RenewingSQL, id).Scan(&renewing); err != nil {
+		h.Logger.Error("delete account failed", "user_id", id, "err", err)
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if renewing {
+		httpx.WriteJSON(w, http.StatusConflict, map[string]string{
+			"error": "cancel your subscription first, so your card isn't charged again; then delete your account"})
 		return
 	}
 	if _, err := h.Pool.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, id); err != nil {

@@ -107,4 +107,17 @@ make notify                 # send the due emails (see them at localhost:8025)
 | POST | `/api/manage/link` | Email a fresh "manage your alerts" link (same answer for any address) |
 | GET | `/api/preferences` | See your settings (`Authorization: Bearer <link token>`) |
 | PUT | `/api/preferences` | Change them; validated exactly like sign-up |
-| DELETE | `/api/account` | Delete everything about you, immediately |
+| DELETE | `/api/account` | Delete everything about you, immediately (cancel a card subscription first) |
+| POST | `/api/billing/checkout` | Start paying: `{"interval": "month"\|"year", "method": "card"\|"mobile_money"}`, answers Paystack's checkout URL |
+| POST | `/api/billing/manage` | Link to Paystack's page to update the card or cancel |
+| POST | `/api/webhooks/paystack` | Paystack events, signature-checked |
+
+### Payments
+
+Paystack takes the money: **cards** subscribe and renew on Paystack's side, **mobile money (M-Pesa)**
+buys a prepaid month or year. Only Paystack's signed webhook makes anyone paid, and job-radar then asks
+Paystack directly what was paid (`/transaction/verify`) before granting anything; the page a customer
+returns to after paying is never trusted. Each event is applied once, every payment is recorded in a
+`payments` ledger kept for tax (no names or emails; it outlives deleted accounts), and
+`make payments-csv MONTH=2026-12` exports a month. Without `PAYSTACK_SECRET_KEY` billing is off and these
+endpoints answer 503.
