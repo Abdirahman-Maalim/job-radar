@@ -34,6 +34,7 @@ func (l Lever) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, err
 		Categories       struct {
 			Location     string   `json:"location"`
 			AllLocations []string `json:"allLocations"`
+			Commitment   string   `json:"commitment"` // "Full-time", "Part-time", "Contract"
 		} `json:"categories"`
 	}
 	u := base + "/v0/postings/" + url.PathEscape(slug) + "?mode=json"
@@ -48,14 +49,15 @@ func (l Lever) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, err
 			locs = []string{j.Categories.Location}
 		}
 		job := jobs.Job{
-			Source:      "lever",
-			ExternalID:  j.ID,
-			CompanyName: company,
-			URL:         j.HostedURL,
-			Title:       j.Text,
-			Location:    strings.Join(locs, ", "),
-			Description: strings.TrimSpace(j.DescriptionPlain + " " + j.AdditionalPlain),
-			WorkMode:    leverWorkMode(j.WorkplaceType),
+			Source:         "lever",
+			ExternalID:     j.ID,
+			CompanyName:    company,
+			URL:            j.HostedURL,
+			Title:          j.Text,
+			Location:       strings.Join(locs, ", "),
+			Description:    strings.TrimSpace(j.DescriptionPlain + " " + j.AdditionalPlain),
+			WorkMode:       leverWorkMode(j.WorkplaceType),
+			EmploymentType: j.Categories.Commitment,
 		}
 		if j.CreatedAt > 0 {
 			t := time.UnixMilli(j.CreatedAt).UTC()

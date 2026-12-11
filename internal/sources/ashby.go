@@ -33,7 +33,8 @@ func (a Ashby) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, err
 				Location string `json:"location"`
 			} `json:"secondaryLocations"`
 			IsListed         bool   `json:"isListed"`
-			WorkplaceType    string `json:"workplaceType"` // OnSite, Remote or Hybrid
+			WorkplaceType    string `json:"workplaceType"`  // OnSite, Remote or Hybrid
+			EmploymentType   string `json:"employmentType"` // FullTime, PartTime, Contract, Temporary, Intern
 			JobURL           string `json:"jobUrl"`
 			PublishedAt      string `json:"publishedAt"`
 			DescriptionPlain string `json:"descriptionPlain"`
@@ -54,15 +55,16 @@ func (a Ashby) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, err
 			locs = append(locs, s.Location)
 		}
 		out = append(out, jobs.Job{
-			Source:      "ashby",
-			ExternalID:  j.ID,
-			CompanyName: company,
-			URL:         j.JobURL,
-			Title:       j.Title,
-			Location:    joinNonEmpty(", ", locs...),
-			Description: j.DescriptionPlain,
-			WorkMode:    ashbyWorkMode(j.WorkplaceType),
-			PostedAt:    parseTime(j.PublishedAt, time.RFC3339Nano),
+			Source:         "ashby",
+			ExternalID:     j.ID,
+			CompanyName:    company,
+			URL:            j.JobURL,
+			Title:          j.Title,
+			Location:       joinNonEmpty(", ", locs...),
+			Description:    j.DescriptionPlain,
+			WorkMode:       ashbyWorkMode(j.WorkplaceType),
+			EmploymentType: j.EmploymentType,
+			PostedAt:       parseTime(j.PublishedAt, time.RFC3339Nano),
 		})
 	}
 	return out, nil

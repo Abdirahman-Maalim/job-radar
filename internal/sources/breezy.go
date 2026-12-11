@@ -33,7 +33,10 @@ func (b Breezy) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, er
 		Name          string `json:"name"`
 		URL           string `json:"url"`
 		PublishedDate string `json:"published_date"`
-		Location      struct {
+		Type          struct {
+			Name string `json:"name"` // "Full-Time", "Contract", "Part-Time"
+		} `json:"type"`
+		Location struct {
 			Name     string `json:"name"`
 			City     string `json:"city"`
 			IsRemote bool   `json:"is_remote"`
@@ -64,14 +67,15 @@ func (b Breezy) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, er
 			mode = "remote"
 		}
 		out = append(out, jobs.Job{
-			Source:      "breezy",
-			ExternalID:  j.ID,
-			CompanyName: company,
-			URL:         link,
-			Title:       j.Name,
-			Location:    loc,
-			WorkMode:    mode,
-			PostedAt:    parseTime(j.PublishedDate, time.RFC3339Nano),
+			Source:         "breezy",
+			ExternalID:     j.ID,
+			CompanyName:    company,
+			URL:            link,
+			Title:          j.Name,
+			Location:       loc,
+			WorkMode:       mode,
+			EmploymentType: j.Type.Name,
+			PostedAt:       parseTime(j.PublishedDate, time.RFC3339Nano),
 		})
 	}
 	return out, nil

@@ -48,8 +48,9 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 			if err := tx.QueryRow(ctx, `
 				INSERT INTO jobs (company_id, company_name, source, external_id, url, title,
 				                  location, description, fingerprint, work_mode, posted_at,
-				                  languages, service_types, countries)
-				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11, $12, $13, $14)
+				                  languages, service_types, countries, employment_type, work_types)
+				VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, $10, $11, $12, $13, $14,
+				        NULLIF($15, ''), $16)
 				ON CONFLICT (source, external_id) DO UPDATE SET
 					company_id    = EXCLUDED.company_id,
 					company_name  = EXCLUDED.company_name,
@@ -59,16 +60,20 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 					description   = EXCLUDED.description,
 					fingerprint   = EXCLUDED.fingerprint,
 					work_mode     = EXCLUDED.work_mode,
-					posted_at     = coalesce(EXCLUDED.posted_at, jobs.posted_at),
+					-- The earliest date seen: Workday's "30+ Days Ago" must not creep forward.
+					posted_at     = least(EXCLUDED.posted_at, jobs.posted_at),
 					languages     = EXCLUDED.languages,
 					service_types = EXCLUDED.service_types,
 					countries     = EXCLUDED.countries,
+					employment_type = EXCLUDED.employment_type,
+					work_types    = EXCLUDED.work_types,
 					last_seen_at  = now(),
 					closed_at     = NULL
 				RETURNING xmax = 0`,
 				c.ID, j.CompanyName, j.Source, j.ExternalID, j.URL, j.Title,
 				j.Location, j.Description, j.Fingerprint(), j.WorkMode, j.PostedAt,
-				nonNil(j.Languages), nonNil(j.ServiceTypes), nonNil(j.Countries)).Scan(&inserted); err != nil {
+				nonNil(j.Languages), nonNil(j.ServiceTypes), nonNil(j.Countries),
+				j.EmploymentType, nonNil(j.WorkTypes)).Scan(&inserted); err != nil {
 				return err
 			}
 			if inserted {
@@ -101,14 +106,14 @@ const reclassifyPage = 500
 // and it sends each page's updates in one batch instead of one round trip per job.
 func (s *Store) Reclassify(ctx context.Context, fn func(jobs.Job) jobs.Job) (changed int, err error) {
 	type stored struct {
-		ID, Title, Location, Description, WorkMode string
-		Languages, ServiceTypes, Countries         []string
+		ID, Title, Location, Description, WorkMode, EmploymentType string
+		Languages, ServiceTypes, Countries, WorkTypes              []string
 	}
 	lastID := "00000000-0000-0000-0000-000000000000"
 	for {
 		rows, err := s.pool.Query(ctx, `
 			SELECT id, title, coalesce(location, ''), coalesce(description, ''),
-			       work_mode, languages, service_types, countries
+			       work_mode, coalesce(employment_type, ''), languages, service_types, countries, work_types
 			FROM jobs
 			WHERE id > $1
 			ORDER BY id
@@ -123,13 +128,17 @@ func (s *Store) Reclassify(ctx context.Context, fn func(jobs.Job) jobs.Job) (cha
 
 		batch := &pgx.Batch{}
 		for _, r := range page {
-			got := fn(jobs.Job{Title: r.Title, Location: r.Location, Description: r.Description, WorkMode: r.WorkMode})
+			got := fn(jobs.Job{Title: r.Title, Location: r.Location, Description: r.Description,
+				WorkMode: r.WorkMode, EmploymentType: r.EmploymentType})
 			if got.WorkMode == r.WorkMode && slices.Equal(got.Languages, r.Languages) &&
-				slices.Equal(got.ServiceTypes, r.ServiceTypes) && slices.Equal(nonNil(got.Countries), r.Countries) {
+				slices.Equal(got.ServiceTypes, r.ServiceTypes) && slices.Equal(nonNil(got.Countries), r.Countries) &&
+				slices.Equal(nonNil(got.WorkTypes), r.WorkTypes) {
 				continue
 			}
-			batch.Queue(`UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4, countries = $5 WHERE id = $1`,
-				r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode, nonNil(got.Countries))
+			batch.Queue(`UPDATE jobs SET languages = $2, service_types = $3, work_mode = $4, countries = $5,
+				work_types = $6 WHERE id = $1`,
+				r.ID, nonNil(got.Languages), nonNil(got.ServiceTypes), got.WorkMode, nonNil(got.Countries),
+				nonNil(got.WorkTypes))
 		}
 		if batch.Len() > 0 {
 			// Close reads every result and returns the first error.

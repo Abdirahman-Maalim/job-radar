@@ -28,19 +28,20 @@ func (r Recruitee) Fetch(ctx context.Context, company, slug string) ([]jobs.Job,
 	}
 	var body struct {
 		Offers []struct {
-			ID           int64  `json:"id"`
-			Title        string `json:"title"`
-			Status       string `json:"status"`
-			CareersURL   string `json:"careers_url"`
-			Location     string `json:"location"`
-			City         string `json:"city"`
-			Country      string `json:"country"`
-			Remote       bool   `json:"remote"`
-			Hybrid       bool   `json:"hybrid"`
-			OnSite       bool   `json:"on_site"`
-			PublishedAt  string `json:"published_at"`
-			Description  string `json:"description"`  // HTML
-			Requirements string `json:"requirements"` // HTML
+			ID             int64  `json:"id"`
+			Title          string `json:"title"`
+			Status         string `json:"status"`
+			CareersURL     string `json:"careers_url"`
+			Location       string `json:"location"`
+			City           string `json:"city"`
+			Country        string `json:"country"`
+			Remote         bool   `json:"remote"`
+			Hybrid         bool   `json:"hybrid"`
+			OnSite         bool   `json:"on_site"`
+			PublishedAt    string `json:"published_at"`
+			EmploymentType string `json:"employment_type_code"` // "fulltime_permanent", "parttime", "freelance"
+			Description    string `json:"description"`          // HTML
+			Requirements   string `json:"requirements"`         // HTML
 		} `json:"offers"`
 	}
 	if err := r.Client.GetJSON(ctx, base+"/api/offers/", &body); err != nil {
@@ -57,14 +58,15 @@ func (r Recruitee) Fetch(ctx context.Context, company, slug string) ([]jobs.Job,
 			loc = joinNonEmpty(", ", o.City, o.Country)
 		}
 		out = append(out, jobs.Job{
-			Source:      "recruitee",
-			ExternalID:  strconv.FormatInt(o.ID, 10),
-			CompanyName: company,
-			URL:         o.CareersURL,
-			Title:       o.Title,
-			Location:    loc,
-			Description: strings.TrimSpace(jobs.HTMLToText(o.Description) + " " + jobs.HTMLToText(o.Requirements)),
-			WorkMode:    modeFromFlags(o.Remote, o.Hybrid, o.OnSite),
+			Source:         "recruitee",
+			ExternalID:     strconv.FormatInt(o.ID, 10),
+			CompanyName:    company,
+			URL:            o.CareersURL,
+			Title:          o.Title,
+			Location:       loc,
+			Description:    strings.TrimSpace(jobs.HTMLToText(o.Description) + " " + jobs.HTMLToText(o.Requirements)),
+			WorkMode:       modeFromFlags(o.Remote, o.Hybrid, o.OnSite),
+			EmploymentType: o.EmploymentType,
 			// Recruitee has used both formats over time.
 			PostedAt: parseTime(o.PublishedAt, time.RFC3339, "2006-01-02 15:04:05 MST"),
 		})

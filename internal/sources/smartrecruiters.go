@@ -37,10 +37,13 @@ func (s SmartRecruiters) Fetch(ctx context.Context, company, slug string) ([]job
 		var body struct {
 			TotalFound int `json:"totalFound"`
 			Content    []struct {
-				ID           string `json:"id"`
-				Name         string `json:"name"`
-				ReleasedDate string `json:"releasedDate"`
-				Location     struct {
+				ID               string `json:"id"`
+				Name             string `json:"name"`
+				ReleasedDate     string `json:"releasedDate"`
+				TypeOfEmployment struct {
+					Label string `json:"label"` // "Full-time", "Part-time", "Contractor"
+				} `json:"typeOfEmployment"`
+				Location struct {
 					City    string `json:"city"`
 					Region  string `json:"region"`
 					Country string `json:"country"`
@@ -56,14 +59,15 @@ func (s SmartRecruiters) Fetch(ctx context.Context, company, slug string) ([]job
 		}
 		for _, p := range body.Content {
 			out = append(out, jobs.Job{
-				Source:      "smartrecruiters",
-				ExternalID:  p.ID,
-				CompanyName: company,
-				URL:         "https://jobs.smartrecruiters.com/" + url.PathEscape(slug) + "/" + url.PathEscape(p.ID),
-				Title:       p.Name,
-				Location:    joinNonEmpty(", ", p.Location.City, p.Location.Region, p.Location.Country),
-				WorkMode:    modeFromFlags(p.Location.Remote, p.Location.Hybrid, false),
-				PostedAt:    parseTime(p.ReleasedDate, time.RFC3339Nano),
+				Source:         "smartrecruiters",
+				ExternalID:     p.ID,
+				CompanyName:    company,
+				URL:            "https://jobs.smartrecruiters.com/" + url.PathEscape(slug) + "/" + url.PathEscape(p.ID),
+				Title:          p.Name,
+				Location:       joinNonEmpty(", ", p.Location.City, p.Location.Region, p.Location.Country),
+				WorkMode:       modeFromFlags(p.Location.Remote, p.Location.Hybrid, false),
+				EmploymentType: p.TypeOfEmployment.Label,
+				PostedAt:       parseTime(p.ReleasedDate, time.RFC3339Nano),
 			})
 		}
 		if len(body.Content) < srPageSize || len(out) >= body.TotalFound {

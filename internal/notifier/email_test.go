@@ -3,6 +3,7 @@ package notifier
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
 )
@@ -48,5 +49,26 @@ func TestDigestSingular(t *testing.T) {
 	msg := Digest("a@example.com", []Job{{ID: "1", Title: "T", Company: "C", URL: "https://e.com"}}, "https://x", "t", "m")
 	if msg.Subject != "1 new job match" {
 		t.Errorf("subject = %q", msg.Subject)
+	}
+}
+
+func TestPostedAgo(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	at := func(d time.Duration) *time.Time { t := now.Add(d); return &t }
+	for _, tc := range []struct {
+		posted *time.Time
+		want   string
+	}{
+		{nil, ""},
+		{at(-2 * time.Hour), "posted today"},
+		{at(-20 * time.Hour), "posted yesterday"}, // 13:00 the day before
+		{at(-3 * 24 * time.Hour), "posted 3 days ago"},
+		{at(-30 * 24 * time.Hour), "posted 30 days ago"},
+		{at(-31 * 24 * time.Hour), ""}, // older: say nothing
+		{at(48 * time.Hour), ""},       // a date in the future is wrong: say nothing
+	} {
+		if got := postedAgo(tc.posted, now); got != tc.want {
+			t.Errorf("postedAgo(%v) = %q, want %q", tc.posted, got, tc.want)
+		}
 	}
 }

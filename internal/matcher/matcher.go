@@ -80,6 +80,8 @@ JOIN jobs j
 	AND j.service_types && p.service_types
 	AND j.languages && ul.langs
 	AND (j.work_mode = 'unknown' OR j.work_mode = ANY (p.work_modes))
+	-- Freelance, full-time or part-time; a job that doesn't say is open to everyone.
+	AND (cardinality(j.work_types) = 0 OR j.work_types && p.work_types)
 	-- Where the job is. No known country means open to everyone (a region, "Remote", or
 	-- a place we couldn't read), so nobody misses a job because of our parsing.
 	AND (cardinality(j.countries) = 0

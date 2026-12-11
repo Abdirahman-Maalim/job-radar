@@ -37,8 +37,8 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 | Service | What it does |
 |---|---|
 | `cmd/api` | Sign-up with double opt-in, confirm, unsubscribe; daily clean-up of old data |
-| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode, countries from the location), closes jobs that disappear |
-| `cmd/matcher` | Matches open jobs to active subscribers by language, service, work mode and location; new subscribers get the last 30 days in two welcome emails |
+| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode, countries from the location, work type), closes jobs that disappear |
+| `cmd/matcher` | Matches open jobs to active subscribers by language, service, work mode, work type and location; new subscribers get the last 30 days in two welcome emails |
 | `cmd/notifier` | Emails due matches as a digest, several users at a time; a short lease keeps two copies from emailing the same user at once |
 | `cmd/discover` | Finds which ATS a company uses (careers-page links first, then name guesses) and prints SQL to review |
 | `cmd/migrate` | Database migrations (goose, embedded in the binary) |
@@ -48,6 +48,11 @@ they gave one. Remote jobs (or jobs that don't say) go to people in the countrie
 or who chose those countries under "countries I can work for". A job whose location names no
 country we recognise (a region such as "EMEA", "Worldwide", or plain "Remote") goes to everyone, so
 nobody misses a job because a location couldn't be read.
+
+**Work type.** Freelance, full-time or part-time comes from the careers system's own employment
+type (Lever, Ashby, SmartRecruiters, Breezy, Recruitee, Personio) and from the title ("Part Time",
+"Contract Interpreter"). A job that doesn't say goes to everyone. When neither title nor location
+says how the job is done, specific phrases in the description do ("fully remote", "hybrid role").
 
 ## Tech stack
 - **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)

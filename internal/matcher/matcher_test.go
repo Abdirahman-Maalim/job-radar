@@ -153,6 +153,24 @@ func TestLocationDecidesMatches(t *testing.T) {
 	}
 }
 
+func TestWorkTypesDecideMatches(t *testing.T) {
+	owner, pool := testPools(t)
+	u := user(t, owner, "freelancer", false) // signed up for freelance work only
+	open := job(t, owner, "zza")             // doesn't say: open to everyone
+	fullTime := job(t, owner, "zza")
+	either := job(t, owner, "zza")
+	mustExec(t, owner, `UPDATE jobs SET work_types = '{full_time}' WHERE id = $1`, fullTime)
+	mustExec(t, owner, `UPDATE jobs SET work_types = '{freelance,full_time}' WHERE id = $1`, either)
+
+	if _, err := New(pool, 0).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := matched(t, owner, u)
+	if !got[u+":"+open] || !got[u+":"+either] || got[u+":"+fullTime] || len(got) != 2 {
+		t.Fatalf("matches = %v; want the open and the freelance-or-full-time job, not the full-time one", got)
+	}
+}
+
 // name turns "uuid:uuid" into "A:nairobi" for readable failures.
 func name(k string, ids ...string) string {
 	labels := []string{"A", "B", "anywhere", "usRemote", "nairobi", "mombasa", "seattle", "london"}
