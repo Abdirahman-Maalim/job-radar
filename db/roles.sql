@@ -45,6 +45,8 @@ ALTER ROLE jobradar_scanner SET statement_timeout = '30s';
 GRANT CONNECT ON DATABASE jobradar TO jobradar_scanner;
 GRANT USAGE ON SCHEMA public TO jobradar_scanner;
 GRANT SELECT ON companies TO jobradar_scanner;
+-- Only the scan time: which companies exist stays an owner decision (db/seed).
+GRANT UPDATE (scanned_at) ON companies TO jobradar_scanner;
 GRANT SELECT, INSERT, UPDATE ON jobs TO jobradar_scanner;
 -- ---------------------------------------------------------------------------
 -- Matcher role: reads preferences and jobs, writes matches. Column-level grants
@@ -87,7 +89,8 @@ GRANT SELECT (id, email, status, last_notified_at, notify_failures, notify_lease
       UPDATE (last_notified_at, notify_failures, notify_lease_until, renewal_reminded_for) ON users TO jobradar_notifier;
 -- country: whether the renewal reminder offers M-Pesa (Kenya only).
 GRANT SELECT (user_id, alert_frequency, country) ON user_preferences TO jobradar_notifier;
-GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at, posted_at) ON jobs TO jobradar_notifier;
+-- source: emails credit the job board a listing came from (Adzuna's terms ask for it).
+GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at, posted_at, source) ON jobs TO jobradar_notifier;
 GRANT SELECT, UPDATE (sent_at) ON job_matches TO jobradar_notifier;
 -- Someone who upgrades gets matches that were waiting for the free plan's delay.
 -- The renewal reminder skips people whose card renews by itself.

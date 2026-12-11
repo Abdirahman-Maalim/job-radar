@@ -20,6 +20,9 @@ var (
 	hybridRe = regexp.MustCompile(`(?i)\bhybrid\b`)
 	remoteRe = regexp.MustCompile(`(?i)\b(remote|work from home|wfh)\b`)
 	onsiteRe = regexp.MustCompile(`(?i)\b(on-?site|in-office|in person)\b`)
+
+	// "Search Engine Evaluator - English (India)": English work for one country's market.
+	englishLocaleRe = regexp.MustCompile(`(?i)\bEnglish\s*\(([^()]{2,40})\)`)
 )
 
 // Apply fills in ServiceTypes, Languages, Countries, WorkTypes and (if unknown) WorkMode. Slices are never nil.
@@ -42,6 +45,13 @@ func Apply(j jobs.Job) jobs.Job {
 		j.WorkMode = descriptionMode(j.Description)
 	}
 	j.Countries = Countries(j.Location)
+	// English-only jobs (raters, evaluators, transcribers) are often for one country's
+	// market, named only in the title. The matcher offers them by country, so read it.
+	if len(j.Countries) == 0 && slices.Equal(j.Languages, []string{"en"}) {
+		if m := englishLocaleRe.FindStringSubmatch(j.Title); m != nil {
+			j.Countries = Countries(m[1])
+		}
+	}
 	j.WorkTypes = workTypes(j.EmploymentType, j.Title)
 	return j
 }

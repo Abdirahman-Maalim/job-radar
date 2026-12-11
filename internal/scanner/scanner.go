@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,10 +31,18 @@ func (s *Scanner) RunOnce(ctx context.Context) {
 	for name := range s.Sources {
 		names = append(names, name)
 	}
-	companies, err := s.Store.ActiveCompanies(ctx, names)
+	all, err := s.Store.ActiveCompanies(ctx, names)
 	if err != nil {
 		s.Logger.Error("load companies failed", "err", err)
 		return
+	}
+	// Boards only when their turn has come: their daily request limits are small.
+	companies := all[:0]
+	for _, c := range all {
+		if b, ok := s.Sources[c.ATS].(sources.Board); ok && c.ScannedAt != nil && time.Since(*c.ScannedAt) < b.Every() {
+			continue
+		}
+		companies = append(companies, c)
 	}
 
 	workers := s.Workers
@@ -92,6 +101,10 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 	defer cancel()
 
 	found, err := s.Sources[c.ATS].Fetch(ctx, c.Name, c.Slug)
+	if errors.Is(err, sources.ErrNotConfigured) {
+		s.Logger.Debug("no API key for this board and country; skipped", "company", c.Name)
+		return
+	}
 	if errors.Is(err, sources.ErrBotCheck) {
 		// Not a passing outage: the company needs a decision (pause it, or find its jobs
 		// elsewhere). Logged at error level so it stands out and can be alerted on.
@@ -113,6 +126,10 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 			continue
 		}
 		cj = classify.Apply(cj)
+		if isBoard(c.ATS) && len(cj.Countries) == 0 {
+			// A country's job board lists jobs in that country when the place says nothing more.
+			cj.Countries = []string{strings.ToUpper(c.Slug)}
+		}
 		if len(cj.ServiceTypes) > 0 {
 			languageJobs++
 		}
@@ -122,6 +139,9 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 	if err != nil {
 		s.Logger.Error("save failed", "company", c.Name, "err", err)
 		return
+	}
+	if err := s.Store.MarkScanned(ctx, c.ID); err != nil {
+		s.Logger.Warn("could not record the scan time", "company", c.Name, "err", err)
 	}
 	if suspicious {
 		s.Logger.Warn("most open jobs missing from this scan; keeping them open for now",

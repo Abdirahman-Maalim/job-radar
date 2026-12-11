@@ -63,7 +63,9 @@ JOIN LATERAL (
 	-- The user's languages without English: nearly every job mentions English.
 	-- coalesce: a user whose only languages were English would get NULL here; '{}'
 	-- says "no languages" plainly (it matches nothing, same as NULL, but not by accident).
-	SELECT coalesce(array_agg(DISTINCT l), '{}') AS langs
+	-- has_en: English is in one of their pairs, for English-only jobs (below).
+	SELECT coalesce(array_agg(DISTINCT l) FILTER (WHERE l <> 'en'), '{}') AS langs,
+	       coalesce(bool_or(l = 'en'), false) AS has_en
 	FROM (
 		-- The plan's number of pairs, oldest first. After a paid plan ends, the extra
 		-- pairs stay saved but unused, and count again on upgrading.
@@ -73,12 +75,18 @@ JOIN LATERAL (
 		LIMIT CASE WHEN pl.paid THEN $5::int ELSE $4::int END
 	) lp
 	CROSS JOIN LATERAL unnest(ARRAY[lp.source_lang, lp.target_lang]) AS l
-	WHERE l <> 'en'
 ) ul ON true
 JOIN jobs j
 	ON  j.closed_at IS NULL
 	AND j.service_types && p.service_types
-	AND j.languages && ul.langs
+	AND (j.languages && ul.langs
+	     -- English-only work (raters, evaluators, transcribers): only AI-training and
+	     -- transcription jobs, only for people who chose that kind of work and have
+	     -- English in a pair. English-only translation or interpreting is a classifier
+	     -- miss (a language we don't know yet), never sent to everyone.
+	     OR (j.languages = '{en}' AND ul.has_en
+	         AND EXISTS (SELECT 1 FROM unnest(j.service_types) st
+	                     WHERE st IN ('ai_training', 'transcription') AND st = ANY (p.service_types))))
 	AND (j.work_mode = 'unknown' OR j.work_mode = ANY (p.work_modes))
 	-- Freelance, full-time or part-time; a job that doesn't say is open to everyone.
 	AND (cardinality(j.work_types) = 0 OR j.work_types && p.work_types)

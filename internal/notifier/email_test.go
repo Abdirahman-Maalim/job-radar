@@ -16,7 +16,7 @@ func TestDigest(t *testing.T) {
 
 	msg := Digest(emails.Site{Name: "TJ", BaseURL: "https://jobs.example"}, "a@example.com", []Job{
 		{ID: "1", Title: "Somali Interpreter", Company: "Acme", Location: "Remote - US", WorkMode: "remote", URL: "https://example.com/1"},
-		{ID: "2", Title: "Swahili Translator", Company: "Beta", WorkMode: "unknown", URL: "https://example.com/2"},
+		{ID: "2", Title: "Swahili Translator", Company: "Beta", WorkMode: "unknown", URL: "https://example.com/2", Source: "adzuna"},
 	}, tok, "MANAGE-TOKEN")
 
 	if msg.Subject != "2 new job matches" {
@@ -40,7 +40,11 @@ func TestDigest(t *testing.T) {
 	if msg.Headers["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" {
 		t.Error("missing one-click header")
 	}
+	if !strings.Contains(msg.Body, "via Adzuna (https://www.adzuna.co.uk)") || strings.Count(msg.Body, "via ") != 1 {
+		t.Error("the Adzuna job must be credited, and only that one")
+	}
 	for _, want := range []string{"Somali Interpreter", `href="https://example.com/1"`, "Remote - US · remote",
+		`href="https://www.adzuna.co.uk"`,
 		`href="https://jobs.example/manage#token=MANAGE-TOKEN"`} {
 		if !strings.Contains(msg.HTML, want) {
 			t.Errorf("html missing %q", want)

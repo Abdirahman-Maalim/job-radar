@@ -75,6 +75,18 @@ stop or restart alerts, and delete all their data. There are no accounts or pass
 signed link is the key, it lives only in the page's memory, and anyone without one can ask for
 a fresh link by email (the answer never shows whether an address is subscribed).
 
+## Job boards
+
+Besides companies' own careers systems, the scanner can search **Jooble** and **Adzuna**
+(set `JOOBLE_KEYS`, `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`). Each board-and-country pair is a
+row in `companies`, scanned every few hours to stay inside the free plans' daily limits.
+- **No duplicates:** a board job that's also on the employer's own system (same company,
+  title and place) is skipped, and the board's copy closes as soon as the employer lists it.
+- **Closing:** a board shows only its best matches, so its jobs close after 7 days unseen,
+  not after one missed scan.
+- **Credit:** emails say "via Adzuna" or "via Jooble", linked to the board.
+- **Keys:** never written to logs: errors from the HTTP client carry no URLs.
+
 ## Tech stack
 - **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)
 - **PostgreSQL 17**

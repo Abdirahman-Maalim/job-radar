@@ -11,3 +11,24 @@ INSERT INTO companies (name, ats, ats_slug) VALUES
     -- Language technology: hires language specialists alongside engineers.
     ('DeepL',                    'ashby',      'deepl')
 ON CONFLICT (ats, ats_slug) DO NOTHING;
+-- Job boards, one row per country. A row is scanned only when its key is set
+-- (JOOBLE_KEYS has a key per country; Adzuna's one key covers all its countries), so
+-- these are safe to have without keys. Each scan makes one request per search word
+-- (sources.BoardQueries, 4 today): mind the free plans' limits. Jooble: 100 requests a
+-- day per country key, scanned every 6 hours = 16. Adzuna: check your dashboard; 5
+-- countries once a day = 20 a day.
+INSERT INTO companies (name, ats, ats_slug, website) VALUES
+    ('Jooble (United States)',  'jooble', 'us', 'https://jooble.org'),
+    ('Jooble (United Kingdom)', 'jooble', 'gb', 'https://uk.jooble.org'),
+    ('Jooble (Canada)',         'jooble', 'ca', 'https://ca.jooble.org'),
+    ('Jooble (Australia)',      'jooble', 'au', 'https://au.jooble.org'),
+    ('Jooble (Kenya)',          'jooble', 'ke', 'https://ke.jooble.org'),
+    ('Jooble (Nigeria)',        'jooble', 'ng', 'https://ng.jooble.org'),
+    ('Jooble (South Africa)',   'jooble', 'za', 'https://za.jooble.org'),
+    ('Jooble (UAE)',            'jooble', 'ae', 'https://ae.jooble.org'),
+    ('Adzuna (United Kingdom)', 'adzuna', 'gb', 'https://www.adzuna.co.uk'),
+    ('Adzuna (United States)',  'adzuna', 'us', 'https://www.adzuna.com'),
+    ('Adzuna (Canada)',         'adzuna', 'ca', 'https://www.adzuna.ca'),
+    ('Adzuna (Australia)',      'adzuna', 'au', 'https://www.adzuna.com.au'),
+    ('Adzuna (South Africa)',   'adzuna', 'za', 'https://www.adzuna.co.za')
+ON CONFLICT (ats, ats_slug) DO NOTHING;

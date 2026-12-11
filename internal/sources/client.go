@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -203,7 +204,7 @@ func (c *Client) once(ctx context.Context, method, rawURL string, body []byte, d
 	}
 	req, err := http.NewRequestWithContext(ctx, method, rawURL, rd)
 	if err != nil {
-		return false, err
+		return false, withoutURL(err)
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
 	req.Header.Set("Accept", accept)
@@ -213,7 +214,7 @@ func (c *Client) once(ctx context.Context, method, rawURL string, body []byte, d
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return true, err
+		return true, withoutURL(err)
 	}
 	defer resp.Body.Close()
 
@@ -232,6 +233,16 @@ func (c *Client) once(ctx context.Context, method, rawURL string, body []byte, d
 		return false, fmt.Errorf("%w: %v", ErrUnexpectedBody, err)
 	}
 	return false, nil
+}
+
+// withoutURL drops the address from net/http's errors: some APIs (Jooble, Adzuna) carry
+// their key in the URL, and errors end up in logs.
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("%s request: %w", ue.Op, ue.Err)
+	}
+	return err
 }
 
 // GetPage fetches a web page once (no retries) and returns at most maxBytes of its body.

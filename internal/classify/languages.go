@@ -30,7 +30,7 @@ var languageCodes = map[string]string{
 	"Swedish": "sv", "Tamil": "ta", "Telugu": "te", "Thai": "th", "Tigrinya": "ti",
 	"Turkish": "tr", "Ukrainian": "uk", "Urdu": "ur", "Uzbek": "uz", "Vietnamese": "vi",
 	"Wolof": "wo", "Yoruba": "yo", "Zulu": "zu", "Rohingya": "rhg", "Quechua": "qu",
-	"Navajo": "nv", "American Sign Language": "ase", "ASL": "ase",
+	"Navajo": "nv", "Cherokee": "chr", "American Sign Language": "ase", "ASL": "ase",
 	"British Sign Language": "bfi", "BSL": "bfi",
 	"Cambodian": "km", "Cape Verdean": "kea", "Cape Verdean Creole": "kea", "Chuukese": "chk",
 	"Tibetan": "bo", "Marshallese": "mh", "Pohnpeian": "pon", "Tongan": "to", "Samoan": "sm",
