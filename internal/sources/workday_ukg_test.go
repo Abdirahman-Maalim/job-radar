@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestWorkdayFetchPages(t *testing.T) {
@@ -163,5 +164,26 @@ func TestPostJSONRetriesWithTheBody(t *testing.T) {
 	var out struct{ OK bool }
 	if err := testClient().PostJSON(context.Background(), srv.URL, map[string]int{"n": 7}, &out); err != nil || !out.OK {
 		t.Fatalf("err=%v ok=%v calls=%d", err, out.OK, calls.Load())
+	}
+}
+
+func TestWorkdayPosted(t *testing.T) {
+	now := time.Date(2026, 12, 11, 15, 30, 0, 0, time.UTC)
+	day := func(n int) string { return now.Truncate(24*time.Hour).AddDate(0, 0, -n).Format(time.DateOnly) }
+	for in, want := range map[string]string{
+		"Posted Today":        day(0),
+		"Posted Yesterday":    day(1),
+		"Posted 3 Days Ago":   day(3),
+		"Posted 30+ Days Ago": day(30),
+		"":                    "none",
+		"Posted recently":     "none",
+	} {
+		got := "none"
+		if p := workdayPosted(in, now); p != nil {
+			got = p.Format(time.DateOnly)
+		}
+		if got != want {
+			t.Errorf("workdayPosted(%q) = %s, want %s", in, got, want)
+		}
 	}
 }

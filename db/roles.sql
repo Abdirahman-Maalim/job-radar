@@ -86,7 +86,7 @@ GRANT USAGE ON SCHEMA public TO jobradar_notifier;
 GRANT SELECT (id, email, status, last_notified_at, notify_failures, notify_lease_until),
       UPDATE (last_notified_at, notify_failures, notify_lease_until) ON users TO jobradar_notifier;
 GRANT SELECT (user_id, alert_frequency) ON user_preferences TO jobradar_notifier;
-GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at) ON jobs TO jobradar_notifier;
+GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at, posted_at) ON jobs TO jobradar_notifier;
 GRANT SELECT, UPDATE (sent_at) ON job_matches TO jobradar_notifier;
 -- Someone who upgrades gets matches that were waiting for the free plan's delay.
 GRANT SELECT (user_id, paid_until) ON subscriptions TO jobradar_notifier;

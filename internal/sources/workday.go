@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/jobs"
 )
@@ -52,6 +54,7 @@ func (w Workday) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, e
 				LocationsText string   `json:"locationsText"`
 				RemoteType    string   `json:"remoteType"`
 				BulletFields  []string `json:"bulletFields"` // [0] is usually the requisition id
+				PostedOn      string   `json:"postedOn"`     // "Posted Today", "Posted 3 Days Ago", "Posted 30+ Days Ago"
 			} `json:"jobPostings"`
 		}
 		req := map[string]any{"appliedFacets": map[string]any{}, "limit": wdPageSize,
@@ -80,6 +83,7 @@ func (w Workday) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, e
 				Title:       p.Title,
 				Location:    p.LocationsText,
 				WorkMode:    workdayMode(p.RemoteType, p.LocationsText),
+				PostedAt:    workdayPosted(p.PostedOn, time.Now()),
 			})
 		}
 		if len(body.JobPostings) < wdPageSize || len(out) >= total {
@@ -88,6 +92,31 @@ func (w Workday) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, e
 	}
 	// A partial list would make the scanner close every job past the cap.
 	return nil, fmt.Errorf("workday %s: more than %d postings", slug, wdMaxPages*wdPageSize)
+}
+
+var wdDaysAgoRe = regexp.MustCompile(`(?i)(\d{1,3})\+?\s+days?\s+ago`)
+
+// workdayPosted turns Workday's "Posted 3 Days Ago" into a date. "30+ Days Ago" gives
+// 30 days ago, a lower bound; the store keeps the earliest date it has seen, so that
+// doesn't creep forward on later scans.
+func workdayPosted(s string, now time.Time) *time.Time {
+	s = strings.ToLower(s)
+	day := now.UTC().Truncate(24 * time.Hour)
+	var t time.Time
+	switch {
+	case strings.Contains(s, "today"):
+		t = day
+	case strings.Contains(s, "yesterday"):
+		t = day.AddDate(0, 0, -1)
+	default:
+		m := wdDaysAgoRe.FindStringSubmatch(s)
+		if m == nil {
+			return nil
+		}
+		n, _ := strconv.Atoi(m[1])
+		t = day.AddDate(0, 0, -n)
+	}
+	return &t
 }
 
 func workdayMode(remoteType, locations string) string {

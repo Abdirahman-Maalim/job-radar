@@ -47,6 +47,7 @@ type Notifier struct {
 // Job is what one line of the email shows.
 type Job struct {
 	ID, Title, Company, Location, WorkMode, URL string
+	PostedAt                                    *time.Time // nil when the careers system doesn't say
 }
 
 // RunOnce emails every user who has due matches, several users at a time. Delivery is
@@ -193,7 +194,7 @@ ORDER BY u.id
 LIMIT $2`
 
 const dueJobsSQL = `
-SELECT j.id, j.title, j.company_name, coalesce(j.location, ''), j.work_mode, j.url
+SELECT j.id, j.title, j.company_name, coalesce(j.location, ''), j.work_mode, j.url, j.posted_at
 FROM job_matches m
 JOIN jobs j ON j.id = m.job_id
 WHERE m.user_id = $1 AND m.sent_at IS NULL AND j.closed_at IS NULL

@@ -37,6 +37,8 @@ func (p Personio) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, 
 			Office            string   `xml:"office"`
 			AdditionalOffices []string `xml:"additionalOffices>office"`
 			CreatedAt         string   `xml:"createdAt"`
+			EmploymentType    string   `xml:"employmentType"` // permanent, temporary, freelance, intern
+			Schedule          string   `xml:"schedule"`       // full-time, part-time
 			Descriptions      []struct {
 				Name  string `xml:"name"`
 				Value string `xml:"value"` // HTML
@@ -59,15 +61,16 @@ func (p Personio) Fetch(ctx context.Context, company, slug string) ([]jobs.Job, 
 			desc.WriteString(jobs.HTMLToText(d.Name) + " " + jobs.HTMLToText(d.Value) + " ")
 		}
 		out = append(out, jobs.Job{
-			Source:      "personio",
-			ExternalID:  id,
-			CompanyName: company,
-			URL:         host + "/job/" + id + "?language=en",
-			Title:       j.Name,
-			Location:    joinNonEmpty(", ", offices...),
-			Description: strings.TrimSpace(desc.String()),
-			WorkMode:    officesMode(offices),
-			PostedAt:    parseTime(j.CreatedAt, time.RFC3339),
+			Source:         "personio",
+			ExternalID:     id,
+			CompanyName:    company,
+			URL:            host + "/job/" + id + "?language=en",
+			Title:          j.Name,
+			Location:       joinNonEmpty(", ", offices...),
+			Description:    strings.TrimSpace(desc.String()),
+			WorkMode:       officesMode(offices),
+			EmploymentType: joinNonEmpty(" ", j.Schedule, j.EmploymentType),
+			PostedAt:       parseTime(j.CreatedAt, time.RFC3339),
 		})
 	}
 	return out, nil
