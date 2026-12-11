@@ -49,3 +49,12 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('Centific', 'workday', 'cent
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Sorenson Communications', 'ukg', 'recruiting2.SOR1001SORE.1fe5e40e-4e0c-4b11-86e3-9a8e1f396263') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('LanguageWire', 'workable', 'languagewire') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('LanguageLine Solutions', 'workday', 'languageline.wd5.LLS_Careers') ON CONFLICT (ats, ats_slug) DO NOTHING;
+
+-- Paused: Centific's Workday site sits behind a Cloudflare bot check (cf-mitigated:
+-- challenge) that only a real browser passes. job-radar doesn't get around such checks,
+-- so Centific is no longer scanned, and its jobs are closed so nobody gets alerts for
+-- postings we can no longer confirm are open. Reactivate it if the check goes away.
+UPDATE companies SET active = false WHERE ats = 'workday' AND ats_slug = 'centific.wd1.Centific_Global';
+UPDATE jobs SET closed_at = now()
+WHERE closed_at IS NULL
+  AND company_id IN (SELECT id FROM companies WHERE ats = 'workday' AND ats_slug = 'centific.wd1.Centific_Global');
