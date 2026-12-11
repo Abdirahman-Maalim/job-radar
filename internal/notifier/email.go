@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/emails"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 )
 
@@ -28,37 +29,45 @@ func postedAgo(posted *time.Time, now time.Time) string {
 	return fmt.Sprintf("posted %d days ago", days)
 }
 
-// Digest builds one alert email. Job fields come from the internet, so the email is
-// plain text (no HTML that could be injected) and each field is already one line.
-func Digest(to string, list []Job, baseURL, unsubToken, manageToken string) mail.Message {
+// Digest builds one alert email. Job fields come from the internet: the text version
+// has them on single lines, and the HTML version escapes them (internal/emails).
+func Digest(site emails.Site, to string, list []Job, unsubToken, manageToken string) mail.Message {
 	n := len(list)
 	noun := "match"
 	if n != 1 {
 		noun = "matches"
 	}
+	manageURL := site.BaseURL + "/manage#token=" + manageToken
+	unsubURL := site.BaseURL + "/unsubscribe#token=" + unsubToken
 
 	var b strings.Builder
+	htmlJobs := make([]emails.DigestJob, len(list))
 	fmt.Fprintf(&b, "%d new job %s for your alerts:\n\n", n, noun)
 	for i, j := range list {
-		fmt.Fprintf(&b, "%d. %s\n   %s", i+1, j.Title, j.Company)
+		var meta []string
 		if j.Location != "" {
-			b.WriteString(" | " + j.Location)
+			meta = append(meta, j.Location)
 		}
 		if j.WorkMode != "" && j.WorkMode != "unknown" {
-			b.WriteString(" | " + j.WorkMode)
+			meta = append(meta, j.WorkMode)
 		}
 		if ago := postedAgo(j.PostedAt, time.Now()); ago != "" {
-			b.WriteString(" | " + ago)
+			meta = append(meta, ago)
+		}
+		fmt.Fprintf(&b, "%d. %s\n   %s", i+1, j.Title, j.Company)
+		for _, m := range meta {
+			b.WriteString(" | " + m)
 		}
 		b.WriteString("\n   " + j.URL + "\n\n")
+		htmlJobs[i] = emails.DigestJob{Title: j.Title, Company: j.Company, Meta: strings.Join(meta, " · "), URL: j.URL}
 	}
 	b.WriteString("Apply on the company's own site. We never ask you for money or documents.\n\n")
 	b.WriteString("You get these emails because you signed up for job alerts.\n")
-	b.WriteString("Change your languages or alerts, or delete your data: " + baseURL + "/manage#token=" + manageToken + "\n")
-	b.WriteString("Unsubscribe: " + baseURL + "/unsubscribe#token=" + unsubToken + "\n")
+	b.WriteString("Change your languages or alerts, or delete your data: " + manageURL + "\n")
+	b.WriteString("Unsubscribe: " + unsubURL + "\n")
 
-	oneClick := baseURL + "/api/unsubscribe?token=" + url.QueryEscape(unsubToken)
-	return mail.Message{
+	oneClick := site.BaseURL + "/api/unsubscribe?token=" + url.QueryEscape(unsubToken)
+	msg := mail.Message{
 		To:      to,
 		Subject: fmt.Sprintf("%d new job %s", n, noun),
 		Body:    b.String(),
@@ -67,4 +76,9 @@ func Digest(to string, list []Job, baseURL, unsubToken, manageToken string) mail
 			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 		},
 	}
+	// If the HTML can't be built the text version still goes out.
+	msg.HTML, _ = emails.Digest(emails.DigestData{Site: site, Heading: fmt.Sprintf("%d new job %s for your alerts", n, noun),
+		Jobs: htmlJobs, Footer: emails.Footer{ManageURL: manageURL, UnsubURL: unsubURL,
+			Why: "You get these emails because you signed up for job alerts."}})
+	return msg
 }

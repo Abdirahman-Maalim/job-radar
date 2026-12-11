@@ -16,7 +16,7 @@ func TestConfirmationBodyListsWhatTheLinkTurnsOn(t *testing.T) {
 	body := ConfirmationBody(in, "https://example.com/confirm#token=abc")
 	for _, want := range []string{
 		"https://example.com/confirm#token=abc",
-		"Language pairs: EN -> SO, EN -> AR",
+		"Language pairs: English → Somali, English → Arabic",
 		"Work: interpreting, ai training",
 		"If these are not what you chose",
 	} {

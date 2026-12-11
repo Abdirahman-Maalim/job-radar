@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/emails"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 	"github.com/Abdirahman-Maalim/job-radar/internal/manage"
 	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
@@ -37,11 +38,12 @@ type Mailer interface {
 }
 
 type Notifier struct {
-	Pool    *pgxpool.Pool
-	Mailer  Mailer
-	Secret  []byte // signs unsubscribe links
-	BaseURL string
-	Logger  *slog.Logger
+	Pool     *pgxpool.Pool
+	Mailer   Mailer
+	Secret   []byte // signs unsubscribe links
+	BaseURL  string
+	SiteName string // sender name and email header; may be empty in tests
+	Logger   *slog.Logger
 }
 
 // Job is what one line of the email shows.
@@ -126,7 +128,7 @@ func (n *Notifier) notifyUser(ctx context.Context, userID string) (bool, error) 
 		return false, n.release(userID, nil)
 	}
 
-	msg := Digest(email, list, n.BaseURL, unsub.Sign(n.Secret, userID),
+	msg := Digest(n.site(), email, list, unsub.Sign(n.Secret, userID),
 		manage.Sign(n.Secret, userID, time.Now().Add(manage.EmailLinkTTL)))
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	sendErr := n.Mailer.Send(sendCtx, msg)
@@ -164,6 +166,8 @@ func (n *Notifier) notifyUser(ctx context.Context, userID string) (bool, error) 
 	}
 	return true, nil
 }
+
+func (n *Notifier) site() emails.Site { return emails.Site{Name: n.SiteName, BaseURL: n.BaseURL} }
 
 // release ends a lease early when nothing was sent, and passes err through.
 func (n *Notifier) release(userID string, err error) error {

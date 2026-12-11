@@ -1,0 +1,12 @@
+{{define "digest"}}{{template "top" .}}
+<h1 style="margin:0 0 16px;font-size:24px;">{{.Heading}}</h1>
+{{range .Jobs}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e7e7e7;">
+<tr><td style="padding:14px 0;">
+  {{with weblink .URL}}<a href="{{.}}" style="font-size:17px;font-weight:bold;color:#0b0b0c;text-decoration:underline;text-decoration-color:#00c853;">{{end}}{{.Title}}{{if weblink .URL}}</a>{{end}}
+  <div style="margin-top:4px;font-size:15px;color:#0b0b0c;">{{.Company}}</div>
+  {{with .Meta}}<div style="margin-top:2px;font-size:14px;color:#555;">{{.}}</div>{{end}}
+</td></tr>
+</table>
+{{end}}
+{{template "bottom" .}}{{end}}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -48,6 +49,16 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	// Claim the port before starting anything in the background: if it's taken, stop
+	// here with one clear error instead of background work failing on a closed pool.
+	// All interfaces on purpose: in a container the proxy reaches the API from outside it,
+	// and only the proxy can (Kubernetes network policy, step 17).
+	ln, err := net.Listen("tcp", ":"+cfg.Port) // #nosec G102 -- see above
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+
 	go cleanup.Loop(ctx, pool, logger, 24*time.Hour)
 
 	signupLimiter := httpx.NewRateLimiter(2*time.Minute, 3)  // 3 quick tries, then 1 per 2 minutes per IP
@@ -60,19 +71,21 @@ func run(logger *slog.Logger) error {
 		Mailer: mail.SMTP{
 			Addr:       cfg.Mail.SMTPAddr,
 			From:       cfg.Mail.MailFrom,
+			FromName:   cfg.SiteName,
 			Username:   cfg.Mail.SMTPUsername,
 			Password:   cfg.Mail.SMTPPassword,
 			RequireTLS: cfg.Env != "development",
 		},
-		BaseURL: cfg.Mail.PublicBaseURL,
-		Logger:  logger,
+		BaseURL:  cfg.Mail.PublicBaseURL,
+		SiteName: cfg.SiteName,
+		Logger:   logger,
 		ManageToken: func(userID string) string {
 			return manage.Sign(cfg.UnsubscribeSecret, userID, time.Now().Add(manage.RequestLinkTTL))
 		},
 	}
 	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Logger: logger}
 	manageHandler := &manage.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Mailer: signupHandler.Mailer,
-		BaseURL: cfg.Mail.PublicBaseURL, Logger: logger}
+		BaseURL: cfg.Mail.PublicBaseURL, SiteName: cfg.SiteName, Logger: logger}
 	if cfg.Billing != nil {
 		manageHandler.BillingCountries = cfg.Billing.Countries
 	}
@@ -142,7 +155,7 @@ func run(logger *slog.Logger) error {
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("api listening", "port", cfg.Port, "env", cfg.Env)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 	}()

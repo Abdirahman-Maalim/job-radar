@@ -88,7 +88,7 @@ func (f *fakeMailer) Send(ctx context.Context, msg mail.Message) error {
 }
 
 func newNotifier(pool *pgxpool.Pool, m Mailer) *Notifier {
-	return &Notifier{Pool: pool, Mailer: m, Secret: make([]byte, 32), BaseURL: "https://example.com",
+	return &Notifier{Pool: pool, Mailer: m, Secret: make([]byte, 32), BaseURL: "https://example.com", SiteName: "TestJobs",
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 
@@ -186,5 +186,88 @@ func TestUpgradeSkipsTheFreeDelay(t *testing.T) {
 	}
 	if ok, err := newNotifier(pool, m).notifyUser(ctx, userID); !ok || err != nil || len(m.sent) != 1 {
 		t.Fatalf("after upgrade: ok=%v err=%v sent=%d", ok, err, len(m.sent))
+	}
+}
+
+func TestRenewalReminderOncePerPaidPeriod(t *testing.T) {
+	owner, pool := testPools(t)
+	ctx := context.Background()
+	id := testUser(t, owner) // lives in Kenya
+	m := &fakeMailer{}
+	n := newNotifier(pool, m)
+	pay := func(ref string, until time.Duration) {
+		t.Helper()
+		if _, err := owner.Exec(ctx, `
+			INSERT INTO subscriptions (user_id, provider, provider_id, status, paid_until)
+			VALUES ($1, 'paystack', $2, 'success', now() + make_interval(secs => $3))`,
+			id, ref+"-"+id, until.Seconds()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remind := func() int {
+		t.Helper()
+		sent, failed, err := n.remind(ctx, &id)
+		if err != nil || failed != 0 {
+			t.Fatalf("remind: %v, %d failed", err, failed)
+		}
+		return sent
+	}
+
+	pay("a", 10*24*time.Hour) // plenty of time left: nothing yet
+	if got := remind(); got != 0 {
+		t.Fatalf("10 days left: %d reminders", got)
+	}
+	if _, err := owner.Exec(ctx, `UPDATE subscriptions SET paid_until = now() + interval '2 days' WHERE user_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := remind(); got != 1 {
+		t.Fatalf("2 days left: %d reminders", got)
+	}
+	msg := m.sent[0]
+	if !strings.Contains(msg.Subject, "end on") || !strings.Contains(msg.Body, "M-Pesa") ||
+		!strings.Contains(msg.HTML, "M-Pesa") || !strings.Contains(msg.Body, "/manage#token=") {
+		t.Fatalf("reminder: %q\n%s", msg.Subject, msg.Body)
+	}
+	if got := remind(); got != 0 {
+		t.Fatal("reminded twice for the same period")
+	}
+	// Paying again moves the end date; that period gets its own reminder when it's near.
+	pay("b", 2*24*time.Hour+time.Hour)
+	if got := remind(); got != 1 {
+		t.Fatalf("new period: %d reminders", got)
+	}
+	// A card that renews by itself needs no reminder.
+	if _, err := owner.Exec(ctx, `
+		INSERT INTO subscriptions (user_id, provider, provider_id, status, paid_until, provider_sub_code)
+		VALUES ($1, 'paystack', $2, 'active', now() + interval '2 days 2 hours', $2)`, id, "SUB_"+id[:8]); err != nil {
+		t.Fatal(err)
+	}
+	if got := remind(); got != 0 {
+		t.Fatal("reminded someone whose card renews")
+	}
+}
+
+func TestFailedReminderIsRetried(t *testing.T) {
+	owner, pool := testPools(t)
+	ctx := context.Background()
+	id := testUser(t, owner)
+	if _, err := owner.Exec(ctx, `UPDATE user_preferences SET country = 'NG' WHERE user_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `
+		INSERT INTO subscriptions (user_id, provider, provider_id, status, paid_until)
+		VALUES ($1, 'paystack', $2, 'success', now() + interval '1 day')`, id, "r-"+id); err != nil {
+		t.Fatal(err)
+	}
+	broken := &fakeMailer{send: func(context.Context, mail.Message) error { return errors.New("smtp down") }}
+	if sent, failed, _ := newNotifier(pool, broken).remind(ctx, &id); sent != 0 || failed != 1 {
+		t.Fatalf("broken mailer: sent %d failed %d", sent, failed)
+	}
+	ok := &fakeMailer{}
+	if sent, _, _ := newNotifier(pool, ok).remind(ctx, &id); sent != 1 {
+		t.Fatal("the failed reminder was not retried")
+	}
+	if strings.Contains(ok.sent[0].Body, "M-Pesa") || strings.Contains(ok.sent[0].HTML, "M-Pesa") {
+		t.Error("M-Pesa offered outside Kenya")
 	}
 }

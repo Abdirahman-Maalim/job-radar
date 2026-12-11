@@ -1,0 +1,7 @@
+{{define "reminder"}}{{template "top" .}}
+<h1 style="margin:0 0 12px;font-size:24px;">Your instant alerts end on {{.Until}}</h1>
+<p style="margin:0;">After that you'll move to the free plan: new jobs arrive after a short delay, for up to {{.FreePairs}} language pairs.
+   To keep getting jobs the moment they're posted, add more time {{if .MPesa}}with M-Pesa or card{{else}}by card{{end}}.</p>
+{{template "button" (btn .Link "Keep instant alerts")}}
+<p style="margin:0;color:#555;font-size:14px;">Nothing is charged unless you pay again. If you'd rather stay free, you don't need to do anything.</p>
+{{template "bottom" .}}{{end}}

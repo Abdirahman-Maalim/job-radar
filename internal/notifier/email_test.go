@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/emails"
 	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
 )
 
@@ -13,10 +14,10 @@ func TestDigest(t *testing.T) {
 	userID := "6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f"
 	tok := unsub.Sign(secret, userID)
 
-	msg := Digest("a@example.com", []Job{
+	msg := Digest(emails.Site{Name: "TJ", BaseURL: "https://jobs.example"}, "a@example.com", []Job{
 		{ID: "1", Title: "Somali Interpreter", Company: "Acme", Location: "Remote - US", WorkMode: "remote", URL: "https://example.com/1"},
 		{ID: "2", Title: "Swahili Translator", Company: "Beta", WorkMode: "unknown", URL: "https://example.com/2"},
-	}, "https://jobs.example", tok, "MANAGE-TOKEN")
+	}, tok, "MANAGE-TOKEN")
 
 	if msg.Subject != "2 new job matches" {
 		t.Errorf("subject = %q", msg.Subject)
@@ -39,6 +40,12 @@ func TestDigest(t *testing.T) {
 	if msg.Headers["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" {
 		t.Error("missing one-click header")
 	}
+	for _, want := range []string{"Somali Interpreter", `href="https://example.com/1"`, "Remote - US · remote",
+		`href="https://jobs.example/manage#token=MANAGE-TOKEN"`} {
+		if !strings.Contains(msg.HTML, want) {
+			t.Errorf("html missing %q", want)
+		}
+	}
 	// The link in the email must verify, for this user only.
 	if id, ok := unsub.Verify(secret, tok); !ok || id != userID {
 		t.Fatal("unsubscribe token does not verify")
@@ -46,7 +53,7 @@ func TestDigest(t *testing.T) {
 }
 
 func TestDigestSingular(t *testing.T) {
-	msg := Digest("a@example.com", []Job{{ID: "1", Title: "T", Company: "C", URL: "https://e.com"}}, "https://x", "t", "m")
+	msg := Digest(emails.Site{Name: "TJ", BaseURL: "https://x"}, "a@example.com", []Job{{ID: "1", Title: "T", Company: "C", URL: "https://e.com"}}, "t", "m")
 	if msg.Subject != "1 new job match" {
 		t.Errorf("subject = %q", msg.Subject)
 	}

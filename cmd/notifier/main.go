@@ -45,6 +45,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	siteName, err := config.LoadSiteName()
+	if err != nil {
+		return err
+	}
 	interval, err := durationEnv("NOTIFY_INTERVAL", 2*time.Minute, 30*time.Second, time.Hour)
 	if err != nil {
 		return err
@@ -64,13 +68,15 @@ func run(logger *slog.Logger) error {
 		Mailer: mail.SMTP{
 			Addr:       mailCfg.SMTPAddr,
 			From:       mailCfg.MailFrom,
+			FromName:   siteName,
 			Username:   mailCfg.SMTPUsername,
 			Password:   mailCfg.SMTPPassword,
 			RequireTLS: env != "development",
 		},
-		Secret:  secret,
-		BaseURL: mailCfg.PublicBaseURL,
-		Logger:  logger,
+		Secret:   secret,
+		BaseURL:  mailCfg.PublicBaseURL,
+		SiteName: siteName,
+		Logger:   logger,
 	}
 
 	for {
@@ -81,6 +87,16 @@ func run(logger *slog.Logger) error {
 		} else {
 			logger.Info("notify round finished", "emails_sent", sent, "failed", failed,
 				"duration_ms", time.Since(start).Milliseconds())
+		}
+		// Reminders before prepaid time runs out: a cheap query, so every round.
+		if rSent, rFailed, rErr := n.RemindOnce(ctx); rErr != nil {
+			logger.Error("reminder round failed", "err", rErr)
+			err = errors.Join(err, rErr)
+		} else {
+			failed += rFailed
+			if rSent+rFailed > 0 {
+				logger.Info("reminders sent", "sent", rSent, "failed", rFailed)
+			}
 		}
 		if *once {
 			if err == nil && failed > 0 {
