@@ -50,6 +50,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (Result, error) {
 func Loop(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, every time.Duration) {
 	for {
 		if r, err := Run(ctx, pool); err != nil {
+			if ctx.Err() != nil {
+				return // shutting down: not a failure
+			}
 			logger.Error("cleanup failed", "err", err)
 		} else {
 			logger.Info("cleanup finished", "pending_users", r.PendingUsers,

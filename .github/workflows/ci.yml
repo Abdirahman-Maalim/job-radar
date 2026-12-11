@@ -206,6 +206,13 @@ jobs:
           if [ "$total" != "1" ]; then echo "FAIL: expected 1 email, got $total"; exit 1; fi
           curl -s localhost:8025/api/v1/message/latest | grep -q 'List-Unsubscribe=One-Click' \
             || { echo "FAIL: one-click unsubscribe header missing"; exit 1; }
+          curl -s localhost:8025/api/v1/message/latest | python3 -c '
+          import json, sys
+          m = json.load(sys.stdin)
+          assert m["Text"] and m["HTML"], "the email needs both a text and an HTML version"
+          assert "<script" not in m["HTML"].lower(), "script in the HTML"
+          assert "Unsubscribe" in m["HTML"], "no unsubscribe link in the HTML"
+          ' || { echo "FAIL: HTML version"; exit 1; }
           unsent=$(PGUSER=jobradar PGPASSWORD=ci-throwaway-owner psql -tAc 'SELECT count(*) FROM job_matches WHERE sent_at IS NULL')
           if [ "$unsent" != "0" ]; then echo "FAIL: $unsent matches still unsent"; exit 1; fi
           echo "OK: one email with both jobs, sent once, with one-click unsubscribe"

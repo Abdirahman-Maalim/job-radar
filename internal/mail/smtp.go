@@ -9,8 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	"regexp"
 	"sort"
 	"strings"
@@ -21,7 +25,8 @@ import (
 type Message struct {
 	To      string
 	Subject string
-	Body    string
+	Body    string            // plain text; always sent, for clients that don't show HTML
+	HTML    string            // optional HTML version of the same email
 	Headers map[string]string // extra headers, e.g. List-Unsubscribe
 }
 
@@ -38,13 +43,14 @@ var (
 type SMTP struct {
 	Addr       string // host:port, e.g. localhost:1025 (Mailpit) or smtp.example.com:587
 	From       string // bare address, e.g. no-reply@example.com
+	FromName   string // shown as the sender, e.g. TranslationJobs; may be empty
 	Username   string
 	Password   string
 	RequireTLS bool // true outside development: refuse to send unencrypted
 }
 
 func (m SMTP) Send(ctx context.Context, msg Message) error {
-	header, err := m.buildHeader(msg)
+	data, err := m.compose(msg)
 	if err != nil {
 		return err
 	}
@@ -93,7 +99,7 @@ func (m SMTP) Send(ctx context.Context, msg Message) error {
 	if err != nil {
 		return fmt.Errorf("mail: data: %w", err)
 	}
-	if _, err := io.WriteString(w, header+"\r\n"+msg.Body); err != nil {
+	if _, err := io.WriteString(w, data); err != nil {
 		return fmt.Errorf("mail: write: %w", err)
 	}
 	if err := w.Close(); err != nil {
@@ -103,20 +109,78 @@ func (m SMTP) Send(ctx context.Context, msg Message) error {
 }
 
 // buildHeader assembles the header block and refuses anything that could inject headers.
-func (m SMTP) buildHeader(msg Message) (string, error) {
-	if strings.ContainsAny(msg.To+msg.Subject+m.From, "\r\n") {
+// compose builds the whole message: headers, then the body. Bodies are quoted-printable,
+// so no line is ever too long for SMTP and any UTF-8 text survives every server.
+func (m SMTP) compose(msg Message) (string, error) {
+	var body strings.Builder
+	var ctype string
+	if msg.HTML == "" {
+		ctype = "text/plain; charset=UTF-8"
+		if err := writeQP(&body, msg.Body); err != nil {
+			return "", err
+		}
+	} else {
+		mw := multipart.NewWriter(&body)
+		ctype = "multipart/alternative; boundary=" + mw.Boundary()
+		// Plain first, HTML last: clients show the last version they can display.
+		for _, part := range []struct{ ctype, text string }{
+			{"text/plain; charset=UTF-8", msg.Body},
+			{"text/html; charset=UTF-8", msg.HTML},
+		} {
+			pw, err := mw.CreatePart(textproto.MIMEHeader{
+				"Content-Type":              {part.ctype},
+				"Content-Transfer-Encoding": {"quoted-printable"},
+			})
+			if err != nil {
+				return "", err
+			}
+			if err := writeQP(pw, part.text); err != nil {
+				return "", err
+			}
+		}
+		if err := mw.Close(); err != nil {
+			return "", err
+		}
+	}
+	header, err := m.buildHeader(msg, ctype)
+	if err != nil {
+		return "", err
+	}
+	return header + "\r\n" + body.String(), nil
+}
+
+func writeQP(w io.Writer, text string) error {
+	qp := quotedprintable.NewWriter(w)
+	if _, err := io.WriteString(qp, text); err != nil {
+		return err
+	}
+	return qp.Close()
+}
+
+func (m SMTP) buildHeader(msg Message, contentType string) (string, error) {
+	if strings.ContainsAny(msg.To+msg.Subject+m.From+m.FromName, "\r\n") {
 		return "", errors.New("mail: header contains a line break")
 	}
 	var b strings.Builder
 	write := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }
-	write("From", m.From)
+	from := m.From
+	if m.FromName != "" {
+		// Encoded word: quotes, commas or non-ASCII in the name can't break the header.
+		from = mime.QEncoding.Encode("UTF-8", m.FromName) + " <" + m.From + ">"
+		if mime.QEncoding.Encode("UTF-8", m.FromName) == m.FromName {
+			from = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(m.FromName) + `" <` + m.From + ">"
+		}
+	}
+	write("From", from)
 	write("To", msg.To)
-	write("Subject", msg.Subject)
+	write("Subject", mime.QEncoding.Encode("UTF-8", msg.Subject))
 	write("Date", time.Now().Format(time.RFC1123Z))
 	write("Message-ID", messageID(m.From))
 	write("MIME-Version", "1.0")
-	write("Content-Type", "text/plain; charset=UTF-8")
-	write("Content-Transfer-Encoding", "8bit")
+	write("Content-Type", contentType)
+	if !strings.HasPrefix(contentType, "multipart/") {
+		write("Content-Transfer-Encoding", "quoted-printable")
+	}
 
 	keys := make([]string, 0, len(msg.Headers))
 	for k := range msg.Headers {
@@ -133,7 +197,6 @@ func (m SMTP) buildHeader(msg Message) (string, error) {
 	return b.String(), nil
 }
 
-// messageID returns a unique Message-ID; mail providers trust messages that have one.
 func messageID(from string) string {
 	domain := "localhost"
 	if at := strings.LastIndex(from, "@"); at >= 0 {

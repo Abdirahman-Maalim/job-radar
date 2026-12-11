@@ -90,6 +90,10 @@ a fresh link by email (the answer never shows whether an address is subscribed).
   as SHA-256 hashes. The confirmation email lists the chosen language pairs, so nobody can
   quietly subscribe someone else to alerts they didn't choose.
 - **One-click unsubscribe** (RFC 8058) with HMAC-signed links.
+- **Safe HTML emails.** Every email has a plain-text and an HTML version. Job titles and
+  companies come from the internet, so the HTML is built only with `html/template`, which
+  escapes them, and only `http(s)` links can become clickable. The person's own name never
+  appears in an email, so nobody can use the sign-up form to put their text in front of others.
 - **Self-service without accounts.** Every alert email has a signed "manage" link that expires
   after 30 days and is signed for a different purpose than unsubscribe links. It goes in an
   `Authorization` header, never in a URL the server logs. Deleting your data is immediate and complete.
@@ -136,6 +140,7 @@ make notify                 # send the due emails (see them at localhost:8025)
 | POST | `/api/signup` | Register; sends a confirmation email listing the chosen pairs |
 | POST | `/api/confirm` | Confirm with the emailed token |
 | POST | `/api/unsubscribe` | One-click unsubscribe with a signed token |
+| PUT | `/api/alerts` | Stop or restart alerts (settings token) |
 | POST | `/api/manage/link` | Email a fresh "manage your alerts" link (same answer for any address) |
 | GET | `/api/preferences` | See your settings (`Authorization: Bearer <link token>`) |
 | PUT | `/api/preferences` | Change them; validated exactly like sign-up |

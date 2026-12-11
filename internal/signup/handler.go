@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/classify"
+	"github.com/Abdirahman-Maalim/job-radar/internal/emails"
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
@@ -22,7 +24,9 @@ type Handler struct {
 	Store   *Store
 	Mailer  Mailer
 	BaseURL string
-	Logger  *slog.Logger
+	// Shown in emails; may be empty in tests.
+	SiteName string
+	Logger   *slog.Logger
 	// ManageToken signs a short-lived settings token for a user who just confirmed, so
 	// the confirm page can offer the paid plan straight away. Opening the confirm link
 	// proves they own the address, just as a manage link does. Nil: none is returned.
@@ -89,32 +93,45 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 // validated codes (language pairs, service types), never free text.
 func (h *Handler) sendConfirmation(in Request, raw string) {
 	link := h.BaseURL + "/confirm#token=" + raw
-	body := ConfirmationBody(in, link)
+	pairs, services := confirmationSummary(in)
+	msg := mail.Message{To: in.Email, Subject: "Confirm your job alerts", Body: ConfirmationBody(in, link)}
+	html, err := emails.Confirm(emails.ConfirmData{Site: emails.Site{Name: h.SiteName, BaseURL: h.BaseURL},
+		Link: link, Pairs: pairs, Services: services})
+	if err != nil {
+		h.Logger.Error("confirmation email: html failed", "err", err) // send the text version anyway
+	}
+	msg.HTML = html
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		msg := mail.Message{To: in.Email, Subject: "Confirm your job alerts", Body: body}
 		if err := h.Mailer.Send(ctx, msg); err != nil {
 			h.Logger.Error("confirmation email failed", "err", err)
 		}
 	}()
 }
 
+// confirmationSummary is what the link turns on, in words: only validated codes turned
+// into our own names, never anything the person typed.
+func confirmationSummary(in Request) (pairs, services []string) {
+	pairs = make([]string, len(in.LanguagePairs))
+	for i, p := range in.LanguagePairs {
+		pairs[i] = classify.LanguageName(p.Source) + " → " + classify.LanguageName(p.Target)
+	}
+	services = make([]string, len(in.ServiceTypes))
+	for i, s := range in.ServiceTypes {
+		services[i] = strings.ReplaceAll(s, "_", " ")
+	}
+	return pairs, services
+}
+
 // ConfirmationBody tells the reader exactly what the link will turn on.
 func ConfirmationBody(in Request, link string) string {
+	pairs, services := confirmationSummary(in)
 	var b strings.Builder
 	b.WriteString("Please confirm your job alerts by opening this link within 24 hours:\n\n")
 	b.WriteString(link + "\n\n")
 	b.WriteString("You asked for alerts for:\n")
-	pairs := make([]string, len(in.LanguagePairs))
-	for i, p := range in.LanguagePairs {
-		pairs[i] = strings.ToUpper(p.Source) + " -> " + strings.ToUpper(p.Target)
-	}
 	b.WriteString("  Language pairs: " + strings.Join(pairs, ", ") + "\n")
-	services := make([]string, len(in.ServiceTypes))
-	for i, s := range in.ServiceTypes {
-		services[i] = strings.ReplaceAll(s, "_", " ")
-	}
 	b.WriteString("  Work: " + strings.Join(services, ", ") + "\n\n")
 	b.WriteString("If these are not what you chose, or you didn't sign up, ignore this email.\n")
 	b.WriteString("Nothing will be sent to you.\n")

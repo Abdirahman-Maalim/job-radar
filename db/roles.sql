@@ -83,10 +83,13 @@ ALTER ROLE jobradar_notifier SET statement_timeout = '60s';
 
 GRANT CONNECT ON DATABASE jobradar TO jobradar_notifier;
 GRANT USAGE ON SCHEMA public TO jobradar_notifier;
-GRANT SELECT (id, email, status, last_notified_at, notify_failures, notify_lease_until),
-      UPDATE (last_notified_at, notify_failures, notify_lease_until) ON users TO jobradar_notifier;
-GRANT SELECT (user_id, alert_frequency) ON user_preferences TO jobradar_notifier;
+GRANT SELECT (id, email, status, last_notified_at, notify_failures, notify_lease_until, renewal_reminded_for),
+      UPDATE (last_notified_at, notify_failures, notify_lease_until, renewal_reminded_for) ON users TO jobradar_notifier;
+-- country: whether the renewal reminder offers M-Pesa (Kenya only).
+GRANT SELECT (user_id, alert_frequency, country) ON user_preferences TO jobradar_notifier;
 GRANT SELECT (id, title, company_name, location, url, work_mode, closed_at, posted_at) ON jobs TO jobradar_notifier;
 GRANT SELECT, UPDATE (sent_at) ON job_matches TO jobradar_notifier;
 -- Someone who upgrades gets matches that were waiting for the free plan's delay.
-GRANT SELECT (user_id, paid_until) ON subscriptions TO jobradar_notifier;
+-- The renewal reminder skips people whose card renews by itself.
+GRANT SELECT (user_id, paid_until, provider, provider_sub_code, status, cancel_at_period_end)
+      ON subscriptions TO jobradar_notifier;

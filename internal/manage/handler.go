@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Abdirahman-Maalim/job-radar/internal/emails"
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
@@ -26,8 +27,10 @@ type Handler struct {
 	Secret  []byte
 	Mailer  signup.Mailer
 	BaseURL string
-	Logger  *slog.Logger
-	Now     func() time.Time // tests; nil means time.Now
+	// Shown in emails; may be empty in tests.
+	SiteName string
+	Logger   *slog.Logger
+	Now      func() time.Time // tests; nil means time.Now
 	// Where the paid plan is sold; empty when billing is off.
 	BillingCountries []string
 }
@@ -98,6 +101,11 @@ func (h *Handler) sendLink(email, userID string) {
 	link := h.BaseURL + "/manage#token=" + Sign(h.Secret, userID, h.now().Add(RequestLinkTTL))
 	msg := mail.Message{To: email, Subject: "Your job alert settings", Body: "Open this link to change your job alerts or delete your data. It works for 24 hours:\n\n" +
 		link + "\n\nIf you didn't ask for this, ignore this email. Nothing has changed.\n"}
+	html, err := emails.ManageLink(emails.LinkData{Site: emails.Site{Name: h.SiteName, BaseURL: h.BaseURL}, Link: link})
+	if err != nil {
+		h.Logger.Error("manage link email: html failed", "err", err) // the text version still goes
+	}
+	msg.HTML = html
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

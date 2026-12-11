@@ -81,9 +81,8 @@ func Load() (Config, error) {
 	if c.Billing, err = LoadBilling(env); err != nil {
 		return c, err
 	}
-	c.SiteName = orDefault(strings.TrimSpace(os.Getenv("SITE_NAME")), "TranslationJobs")
-	if len(c.SiteName) > 60 || strings.ContainsAny(c.SiteName, "<>\"\r\n") {
-		return c, errors.New("SITE_NAME must be at most 60 characters, without <, >, quotes or line breaks")
+	if c.SiteName, err = LoadSiteName(); err != nil {
+		return c, err
 	}
 	c.CountryHeader = strings.TrimSpace(os.Getenv("VISITOR_COUNTRY_HEADER"))
 	if c.CountryHeader != "" && !headerNameRe.MatchString(c.CountryHeader) {
@@ -178,6 +177,15 @@ func LoadMail(env string) (MailConfig, error) {
 }
 
 // LoadUnsubscribeSecret reads the key that signs unsubscribe links: at least 32 random bytes, hex-encoded.
+// LoadSiteName reads SITE_NAME, the name on pages and the sender name on emails.
+func LoadSiteName() (string, error) {
+	name := orDefault(strings.TrimSpace(os.Getenv("SITE_NAME")), "TranslationJobs")
+	if len(name) > 60 || strings.ContainsAny(name, "<>\"\r\n") {
+		return "", errors.New("SITE_NAME must be at most 60 characters, without <, >, quotes or line breaks")
+	}
+	return name, nil
+}
+
 func LoadUnsubscribeSecret() ([]byte, error) {
 	b, err := hex.DecodeString(os.Getenv("UNSUBSCRIBE_SECRET"))
 	if err != nil || len(b) < 32 {

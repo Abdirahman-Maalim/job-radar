@@ -1,0 +1,6 @@
+{{define "manage-link"}}{{template "top" .}}
+<h1 style="margin:0 0 12px;font-size:24px;">Your job alert settings</h1>
+<p style="margin:0;">Open your settings to change your languages and alerts, manage your plan, or delete your data. The link works for 24 hours.</p>
+{{template "button" (btn .Link "Open my settings")}}
+<p style="margin:0;color:#555;font-size:14px;">If you didn't ask for this, ignore this email. Nothing has changed.</p>
+{{template "bottom" .}}{{end}}
