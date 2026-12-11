@@ -6,3 +6,8 @@ coverage*
 .idea/
 .vscode/
 .cache/
+
+# Website build output (make web); only the README is committed
+internal/web/assets/*
+!internal/web/assets/README.txt
+web/node_modules/

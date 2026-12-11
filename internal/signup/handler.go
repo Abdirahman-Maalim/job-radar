@@ -23,6 +23,10 @@ type Handler struct {
 	Mailer  Mailer
 	BaseURL string
 	Logger  *slog.Logger
+	// ManageToken signs a short-lived settings token for a user who just confirmed, so
+	// the confirm page can offer the paid plan straight away. Opening the confirm link
+	// proves they own the address, just as a manage link does. Nil: none is returned.
+	ManageToken func(userID string) string
 }
 
 // FreePairsMessage explains the free plan's language-pair limit.
@@ -63,7 +67,7 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	err := h.Store.Confirm(r.Context(), req.Token)
+	userID, err := h.Store.Confirm(r.Context(), req.Token)
 	switch {
 	case errors.Is(err, ErrInvalidToken):
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "this link is invalid or has expired"})
@@ -71,7 +75,11 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 		h.Logger.Error("confirm failed", "err", err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 	default:
-		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "confirmed"})
+		out := map[string]string{"status": "confirmed"}
+		if h.ManageToken != nil {
+			out["manage_token"] = h.ManageToken(userID)
+		}
+		httpx.WriteJSON(w, http.StatusOK, out)
 	}
 }
 

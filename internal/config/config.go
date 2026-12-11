@@ -19,6 +19,12 @@ type Config struct {
 	Mail               MailConfig
 	UnsubscribeSecret  []byte
 	Billing            *BillingConfig // nil: the paid plan isn't sold (no Paystack settings)
+	SiteName           string         // shown on pages and in emails (SITE_NAME)
+	ContactEmail       string         // shown on the privacy page; optional (CONTACT_EMAIL)
+	// CountryHeader is the request header our proxy sets to the visitor's country, e.g.
+	// Cloudflare's CF-IPCountry (VISITOR_COUNTRY_HEADER). Only set it behind a proxy that
+	// overwrites the header, or visitors could set it themselves. It only picks wording.
+	CountryHeader string
 }
 
 // BillingConfig is how the paid plan is sold through Paystack.
@@ -75,12 +81,26 @@ func Load() (Config, error) {
 	if c.Billing, err = LoadBilling(env); err != nil {
 		return c, err
 	}
+	c.SiteName = orDefault(strings.TrimSpace(os.Getenv("SITE_NAME")), "TranslationJobs")
+	if len(c.SiteName) > 60 || strings.ContainsAny(c.SiteName, "<>\"\r\n") {
+		return c, errors.New("SITE_NAME must be at most 60 characters, without <, >, quotes or line breaks")
+	}
+	c.CountryHeader = strings.TrimSpace(os.Getenv("VISITOR_COUNTRY_HEADER"))
+	if c.CountryHeader != "" && !headerNameRe.MatchString(c.CountryHeader) {
+		return c, errors.New("VISITOR_COUNTRY_HEADER must be a header name such as CF-IPCountry")
+	}
+	c.ContactEmail = strings.TrimSpace(os.Getenv("CONTACT_EMAIL"))
+	if c.ContactEmail != "" && !contactRe.MatchString(c.ContactEmail) {
+		return c, errors.New("CONTACT_EMAIL must be a plain email address")
+	}
 	return c, nil
 }
 
 var (
-	planCodeRe = regexp.MustCompile(`^PLN_[a-z0-9]{6,40}$`)
-	countryRe  = regexp.MustCompile(`^[A-Z]{2}$`)
+	headerNameRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	contactRe    = regexp.MustCompile(`^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$`)
+	planCodeRe   = regexp.MustCompile(`^PLN_[a-z0-9]{6,40}$`)
+	countryRe    = regexp.MustCompile(`^[A-Z]{2}$`)
 )
 
 // LoadBilling reads the Paystack settings. With no PAYSTACK_SECRET_KEY the paid plan

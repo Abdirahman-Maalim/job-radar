@@ -19,8 +19,10 @@ import (
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 	"github.com/Abdirahman-Maalim/job-radar/internal/manage"
+	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
 	"github.com/Abdirahman-Maalim/job-radar/internal/signup"
 	"github.com/Abdirahman-Maalim/job-radar/internal/unsub"
+	"github.com/Abdirahman-Maalim/job-radar/internal/web"
 )
 
 func main() {
@@ -64,6 +66,9 @@ func run(logger *slog.Logger) error {
 		},
 		BaseURL: cfg.Mail.PublicBaseURL,
 		Logger:  logger,
+		ManageToken: func(userID string) string {
+			return manage.Sign(cfg.UnsubscribeSecret, userID, time.Now().Add(manage.RequestLinkTTL))
+		},
 	}
 	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Logger: logger}
 	manageHandler := &manage.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Mailer: signupHandler.Mailer,
@@ -72,7 +77,19 @@ func run(logger *slog.Logger) error {
 		manageHandler.BillingCountries = cfg.Billing.Countries
 	}
 
+	// The site: pages rendered once now, so a template or missing build fails start-up.
+	site := web.Site{Name: cfg.SiteName, ContactEmail: cfg.ContactEmail,
+		FreePairs: plan.FreeLanguagePairs, PaidPairs: plan.PaidLanguagePairs}
+	if cfg.Billing != nil {
+		site.PriceMonthKES, site.PriceYearKES = cfg.Billing.PricesKES["month"], cfg.Billing.PricesKES["year"]
+	}
+	pages, err := web.New(site, cfg.CountryHeader)
+	if err != nil {
+		return err
+	}
+
 	mux := http.NewServeMux()
+	pages.Register(mux)
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", readyz(pool, logger))
 	mux.Handle("POST /api/signup", signupLimiter.Middleware(http.HandlerFunc(signupHandler.Signup)))

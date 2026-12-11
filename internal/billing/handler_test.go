@@ -121,7 +121,7 @@ func setup(t *testing.T) (owner *pgxpool.Pool, h *Handler, fake *fakePaystack) {
 	t.Cleanup(srv.Close)
 	cfg := &config.BillingConfig{SecretKey: testKey, PaystackURL: srv.URL,
 		Plans:     map[string]string{"month": "PLN_testmonth1", "year": "PLN_testyear12"},
-		PricesKES: map[string]int64{"month": 650, "year": 6900}, Countries: []string{"KE"}}
+		PricesKES: map[string]int64{"month": 650, "year": 6900}, Countries: []string{"KE", "UG"}}
 	h = &Handler{Pool: app, Paystack: NewPaystack(testKey, srv.URL), Config: cfg, Secret: secret,
 		BaseURL: "https://jobs.example", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	return owner, h, fake
@@ -147,7 +147,7 @@ func activeUser(t *testing.T, owner *pgxpool.Pool, h *Handler, country string) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Confirm(ctx, raw); err != nil {
+	if _, err := store.Confirm(ctx, raw); err != nil {
 		t.Fatal(err)
 	}
 	if err := owner.QueryRow(ctx, `SELECT id FROM users WHERE email = $1`, email).Scan(&id); err != nil {
@@ -227,6 +227,19 @@ func TestCheckoutSendsTheRightPayment(t *testing.T) {
 		if rec := call(h.Checkout, tc.token, tc.body); rec.Code != tc.want {
 			t.Errorf("%s: %d %s, want %d", name, rec.Code, rec.Body, tc.want)
 		}
+	}
+}
+
+func TestMPesaOnlyForPeopleInKenya(t *testing.T) {
+	owner, h, fake := setup(t)
+	_, id := activeUser(t, owner, h, "UG") // the plan is sold in Uganda, but M-Pesa is Kenyan
+	tok := manage.Sign(secret, id, time.Now().Add(time.Hour))
+	if rec := call(h.Checkout, tok, `{"interval":"month","method":"mobile_money"}`); rec.Code != http.StatusBadRequest ||
+		!strings.Contains(rec.Body.String(), "Kenya only") || len(fake.init) != 0 {
+		t.Fatalf("mobile money from Uganda: %d %s, %d checkouts", rec.Code, rec.Body, len(fake.init))
+	}
+	if rec := call(h.Checkout, tok, `{"interval":"month","method":"card"}`); rec.Code != http.StatusOK {
+		t.Fatalf("card from Uganda: %d %s", rec.Code, rec.Body)
 	}
 }
 

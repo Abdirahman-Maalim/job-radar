@@ -1,0 +1,13 @@
+{{define "main"}}
+<section class="page"><div class="wrap narrow">
+  <div class="card">
+    <div id="unsub-status" role="status" aria-live="polite">
+      <h1>Stop job alerts?</h1>
+      <p>You won't get any more emails from {{.Site.Name}}. Your details are deleted after 30 days.</p>
+    </div>
+    <p class="err err-form" id="unsub-error" role="alert"></p>
+    <!-- A button, not automatic: email scanners open links, and must not unsubscribe anyone. -->
+    <button type="button" class="btn btn-block" id="unsub" disabled>Unsubscribe</button>
+  </div>
+</div></section>
+{{end}}

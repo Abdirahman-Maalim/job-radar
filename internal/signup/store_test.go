@@ -2,6 +2,11 @@ package signup
 
 import (
 	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
@@ -115,7 +120,7 @@ func TestResignupNeverChangesAnActiveUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Confirm(ctx, raw); err != nil {
+	if _, err := store.Confirm(ctx, raw); err != nil {
 		t.Fatal(err)
 	}
 	// Someone submits the form with this address: an active subscription stays as it is.
@@ -125,5 +130,37 @@ func TestResignupNeverChangesAnActiveUser(t *testing.T) {
 	}
 	if got := pairsOf(t, owner, email); !slices.Equal(got, []string{"en-so"}) {
 		t.Fatalf("an active user's pairs changed: %v", got)
+	}
+}
+
+func TestConfirmReturnsASettingsToken(t *testing.T) {
+	owner, app := testPools(t)
+	h := &Handler{Store: NewStore(app), Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		ManageToken: func(userID string) string { return "settings-for-" + userID }}
+	email := testEmail(t, owner)
+	raw, err := h.Store.Create(context.Background(), request(t, email, LanguagePair{"en", "so"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(token string) (int, map[string]string) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/confirm", strings.NewReader(`{"token":"`+token+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		h.Confirm(rec, req)
+		var out map[string]string
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	code, out := call(raw)
+	var id string
+	if err := owner.QueryRow(context.Background(), `SELECT id FROM users WHERE email = $1`, email).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if code != http.StatusOK || out["manage_token"] != "settings-for-"+id {
+		t.Fatalf("confirm: %d %v", code, out)
+	}
+	// The link works once: a second try gets no token.
+	if code, out := call(raw); code != http.StatusBadRequest || out["manage_token"] != "" {
+		t.Fatalf("second confirm: %d %v", code, out)
 	}
 }

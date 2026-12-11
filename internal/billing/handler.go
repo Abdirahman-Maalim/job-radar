@@ -42,6 +42,9 @@ func (h *Handler) now() time.Time {
 	return time.Now()
 }
 
+// MobileMoneyCountries are the countries whose people may pay with mobile money.
+var MobileMoneyCountries = []string{"KE"}
+
 var (
 	errNoAccess = map[string]string{"error": "this link is invalid or has expired"}
 	errInternal = map[string]string{"error": "internal error"}
@@ -98,6 +101,12 @@ func (h *Handler) Checkout(w http.ResponseWriter, r *http.Request) {
 	}
 	if !slices.Contains(h.Config.Countries, country) {
 		httpx.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "the paid plan isn't available in your country yet"})
+		return
+	}
+	// Paystack's mobile money for a Kenyan account is M-Pesa (and other Kenyan wallets);
+	// the site offers it only to people in Kenya, and this enforces that.
+	if req.Method == "mobile_money" && !slices.Contains(MobileMoneyCountries, country) {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "M-Pesa is available in Kenya only; please pay by card"})
 		return
 	}
 	// A card subscription renews by itself; paying again would charge twice.

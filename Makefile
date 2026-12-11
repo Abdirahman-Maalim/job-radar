@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -58,7 +58,7 @@ db-setup: db-migrate db-roles
 db-psql:
 	docker exec -it jobradar-db psql -U jobradar -d jobradar
 
-run:
+run: web
 	go run ./cmd/api
 
 test:
@@ -72,7 +72,7 @@ test-integration:
 		TEST_MATCHER_DATABASE_URL="$(MATCHER_DATABASE_URL)" \
 		go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup ./internal/manage ./internal/matcher ./internal/billing
 
-build:
+build: web
 	CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
 
 fmt:
@@ -151,3 +151,11 @@ payments-csv:
 	docker exec -i jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar -v month="$(MONTH)" \
 		< db/reports/payments.sql > .cache/payments-$(MONTH).csv
 	@echo "Wrote .cache/payments-$(MONTH).csv"
+
+# The site's TypeScript and CSS -> internal/web/assets (embedded into the API binary).
+# npm ci installs exactly package-lock.json; --ignore-scripts runs no dependency scripts.
+web:
+	cd web && npm ci --ignore-scripts --no-fund --silent && npm run --silent check && npm run --silent build
+
+web-check:
+	cd web && npm run check && npm audit --audit-level=high

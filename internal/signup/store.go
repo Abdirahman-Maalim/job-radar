@@ -130,12 +130,11 @@ func insertPreferences(ctx context.Context, tx pgx.Tx, userID string, in Request
 }
 
 // Confirm marks the token used and activates the user, in one transaction.
-func (s *Store) Confirm(ctx context.Context, raw string) error {
+func (s *Store) Confirm(ctx context.Context, raw string) (userID string, err error) {
 	if !token.Valid(raw) {
-		return ErrInvalidToken
+		return "", ErrInvalidToken
 	}
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var userID string
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `
 			UPDATE email_tokens SET used_at = now()
 			WHERE token_hash = $1 AND purpose = 'confirm' AND used_at IS NULL AND expires_at > now()
@@ -152,10 +151,10 @@ func (s *Store) Confirm(ctx context.Context, raw string) error {
 		return err
 	})
 	if errors.Is(err, ErrInvalidToken) {
-		return ErrInvalidToken
+		return "", ErrInvalidToken
 	}
 	if err != nil {
-		return fmt.Errorf("signup: confirm: %w", err)
+		return "", fmt.Errorf("signup: confirm: %w", err)
 	}
-	return nil
+	return userID, nil
 }
