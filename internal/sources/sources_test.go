@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -219,5 +220,24 @@ func TestGetJSONHonoursRetryAfter(t *testing.T) {
 	// testClient's own backoff is 1ms, so waiting ~1s proves the header was used.
 	if waited := time.Since(start); waited < 900*time.Millisecond {
 		t.Fatalf("retried after %v, want about 1s", waited)
+	}
+}
+
+func TestBotCheckIsNeverRetried(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Cf-Mitigated", "challenge")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	var got struct{}
+	err := testClient().PostJSON(context.Background(), srv.URL, map[string]int{"limit": 20}, &got)
+	if !errors.Is(err, ErrBotCheck) {
+		t.Fatalf("err = %v, want ErrBotCheck", err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("calls = %d: a bot check must not be retried", calls.Load())
 	}
 }

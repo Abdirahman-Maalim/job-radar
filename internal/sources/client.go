@@ -33,6 +33,10 @@ var (
 	// expected JSON or XML, such as a marketing page that an unknown subdomain redirects
 	// to. Discovery treats it as "no board here"; for a known company it is an error.
 	ErrUnexpectedBody = errors.New("response is not the expected JSON or XML")
+	// ErrBotCheck means the site answered with a bot check (Cloudflare's
+	// "cf-mitigated: challenge") that only a real browser can pass. job-radar identifies
+	// itself honestly and doesn't get around such checks, so it never retries them.
+	ErrBotCheck = errors.New("site asks for a browser check (bot protection); not retried")
 	// Slugs go into URL paths, so only plain identifiers are allowed (no "/", "..", "?" or "@").
 	slugRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
 
@@ -213,6 +217,10 @@ func (c *Client) once(ctx context.Context, method, rawURL string, body []byte, d
 	}
 	defer resp.Body.Close()
 
+	if resp.Header.Get("Cf-Mitigated") == "challenge" {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		return false, fmt.Errorf("%w (status %d)", ErrBotCheck, resp.StatusCode)
+	}
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))

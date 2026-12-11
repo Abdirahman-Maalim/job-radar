@@ -2,6 +2,7 @@ package scanner
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -15,7 +16,11 @@ type Scanner struct {
 	Store   *Store
 	Sources map[string]sources.Source // key: ATS name, e.g. "greenhouse"
 	Logger  *slog.Logger
-	Workers int // companies scanned at the same time
+	Workers int // companies scanned at the same time, across all careers systems
+	// Pause between two companies on the same careers system (default 1s). Systems such as
+	// Workday limit requests per caller across all their customers, so back-to-back
+	// companies there would trip the limit (HTTP 429).
+	Pause time.Duration
 }
 
 // RunOnce scans every active company once.
@@ -35,28 +40,51 @@ func (s *Scanner) RunOnce(ctx context.Context) {
 	if workers <= 0 {
 		workers = 4
 	}
-	work := make(chan Company)
-	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for c := range work {
-				s.scanCompany(ctx, c)
-			}
-		}()
+	pause := s.Pause
+	if pause <= 0 {
+		pause = time.Second
 	}
-feed:
-	for _, c := range companies {
-		select {
-		case work <- c:
-		case <-ctx.Done():
-			break feed
-		}
-	}
-	close(work)
-	wg.Wait()
+	scanAll(ctx, companies, workers, pause, func(c Company) { s.scanCompany(ctx, c) })
 	s.Logger.Info("scan finished", "companies", len(companies), "duration_ms", time.Since(start).Milliseconds())
+}
+
+// scanAll scans every company once. Each careers system (ATS) gets one queue, worked
+// through one company at a time with a pause in between, so no system ever sees two of
+// our requests at once; different systems run side by side, at most `workers` at a time.
+func scanAll(ctx context.Context, companies []Company, workers int, pause time.Duration, scan func(Company)) {
+	queues := map[string][]Company{}
+	var order []string // keep the companies' order within each system, and between systems
+	for _, c := range companies {
+		if _, ok := queues[c.ATS]; !ok {
+			order = append(order, c.ATS)
+		}
+		queues[c.ATS] = append(queues[c.ATS], c)
+	}
+	slots := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for _, ats := range order {
+		wg.Add(1)
+		go func(queue []Company) {
+			defer wg.Done()
+			for i, c := range queue {
+				if i > 0 {
+					select { // pause without holding a slot, so other systems keep going
+					case <-time.After(pause):
+					case <-ctx.Done():
+						return
+					}
+				}
+				select {
+				case slots <- struct{}{}:
+				case <-ctx.Done():
+					return
+				}
+				scan(c)
+				<-slots
+			}
+		}(queues[ats])
+	}
+	wg.Wait()
 }
 
 func (s *Scanner) scanCompany(ctx context.Context, c Company) {
@@ -64,6 +92,13 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 	defer cancel()
 
 	found, err := s.Sources[c.ATS].Fetch(ctx, c.Name, c.Slug)
+	if errors.Is(err, sources.ErrBotCheck) {
+		// Not a passing outage: the company needs a decision (pause it, or find its jobs
+		// elsewhere). Logged at error level so it stands out and can be alerted on.
+		s.Logger.Error("site asks for a browser check; skipped, existing jobs kept open",
+			"company", c.Name, "ats", c.ATS)
+		return
+	}
 	if err != nil {
 		// Keep existing jobs open: an API outage must not look like "all jobs closed".
 		s.Logger.Warn("fetch failed; existing jobs kept open", "company", c.Name, "ats", c.ATS, "err", err)
