@@ -1,0 +1,27 @@
+# Files Docker must never see.
+# Secrets: settings and keys stay on this machine (and in Sealed Secrets in production).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Git history and local tools
+.git
+.github
+.cache
+.vscode
+.idea
+*.log
+
+# Built on this machine; Docker builds its own, from the lockfile and the source
+**/node_modules
+internal/web/assets/*
+!internal/web/assets/README.txt
+bin
+
+# Not needed to build the programs
+docs
+scripts
+*.md
+!internal/**/*.md
