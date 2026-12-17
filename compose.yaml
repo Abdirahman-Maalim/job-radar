@@ -1,0 +1,170 @@
+# Local stack. Secrets come from .env.
+#   docker compose up --build -d
+#   docker compose --profile scan up --build -d   # with the scanner
+
+name: job-radar
+
+x-app: &app
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+  networks: [backend]
+
+x-after-setup: &after-setup
+  db: { condition: service_healthy }
+  migrate: { condition: service_completed_successfully }
+  roles: { condition: service_completed_successfully }
+
+services:
+  db:
+    image: postgres:17.12@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+    container_name: jobradar-db   # same name as `make db-up`: only one can exist
+    environment:
+      POSTGRES_USER: jobradar
+      POSTGRES_DB: jobradar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "jobradar", "-d", "jobradar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging: *logging
+    networks: [backend, published]
+
+  mail:
+    image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    container_name: jobradar-mail
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging: *logging
+    networks: [backend, published]
+
+  migrate:
+    <<: *app
+    build: { context: ., target: migrate }
+    image: job-radar-migrate:dev
+    restart: "no"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      MIGRATION_DATABASE_URL: postgres://jobradar:${POSTGRES_PASSWORD}@db:5432/jobradar?sslmode=disable
+    depends_on:
+      db: { condition: service_healthy }
+
+  roles:
+    image: postgres:17.12@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    user: postgres
+    command: ["psql", "-q", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "jobradar", "-d", "jobradar", "-f", "/roles.sql"]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is not set in .env}
+      SCANNER_DB_PASSWORD: ${SCANNER_DB_PASSWORD:?SCANNER_DB_PASSWORD is not set in .env}
+      MATCHER_DB_PASSWORD: ${MATCHER_DB_PASSWORD:?MATCHER_DB_PASSWORD is not set in .env}
+      NOTIFIER_DB_PASSWORD: ${NOTIFIER_DB_PASSWORD:?NOTIFIER_DB_PASSWORD is not set in .env}
+    volumes:
+      - ./db/roles.sql:/roles.sql:ro
+    logging: *logging
+    networks: [backend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *app
+    build: { context: ., target: api }
+    image: job-radar-api:dev
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      PORT: "8080"
+      DATABASE_URL: postgres://jobradar_app:${APP_DB_PASSWORD}@db:5432/jobradar?sslmode=disable
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      SMTP_ADDR: mail:1025
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is not set in .env}
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is not set in .env}
+      SITE_NAME: ${SITE_NAME:-TranslationJobs}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      TRUSTED_PROXY_HEADER: ${TRUSTED_PROXY_HEADER:-}
+      VISITOR_COUNTRY_HEADER: ${VISITOR_COUNTRY_HEADER:-}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      PAYSTACK_PLAN_MONTHLY: ${PAYSTACK_PLAN_MONTHLY:-}
+      PAYSTACK_PLAN_YEARLY: ${PAYSTACK_PLAN_YEARLY:-}
+      PAYSTACK_PRICE_MONTHLY_KES: ${PAYSTACK_PRICE_MONTHLY_KES:-}
+      PAYSTACK_PRICE_YEARLY_KES: ${PAYSTACK_PRICE_YEARLY_KES:-}
+      BILLING_COUNTRIES: ${BILLING_COUNTRIES:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [backend, egress]
+    depends_on: *after-setup
+
+  matcher:
+    <<: *app
+    build: { context: ., target: matcher }
+    image: job-radar-matcher:dev
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      MATCHER_DATABASE_URL: postgres://jobradar_matcher:${MATCHER_DB_PASSWORD}@db:5432/jobradar?sslmode=disable
+      MATCH_INTERVAL: ${MATCH_INTERVAL:-5m}
+      FREE_DELIVERY_DELAY: ${FREE_DELIVERY_DELAY:-12h}
+    depends_on: *after-setup
+
+  notifier:
+    <<: *app
+    build: { context: ., target: notifier }
+    image: job-radar-notifier:dev
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      NOTIFIER_DATABASE_URL: postgres://jobradar_notifier:${NOTIFIER_DB_PASSWORD}@db:5432/jobradar?sslmode=disable
+      NOTIFY_INTERVAL: ${NOTIFY_INTERVAL:-2m}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      SMTP_ADDR: mail:1025
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is not set in .env}
+      UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is not set in .env}
+      SITE_NAME: ${SITE_NAME:-TranslationJobs}
+    depends_on: *after-setup
+
+  scanner:
+    <<: *app
+    build: { context: ., target: scanner }
+    image: job-radar-scanner:dev
+    profiles: [scan]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SCANNER_DATABASE_URL: postgres://jobradar_scanner:${SCANNER_DB_PASSWORD}@db:5432/jobradar?sslmode=disable
+      SCAN_INTERVAL: ${SCAN_INTERVAL:-1h}
+      JOOBLE_KEYS: ${JOOBLE_KEYS:-}
+      JOOBLE_SCAN_INTERVAL: ${JOOBLE_SCAN_INTERVAL:-6h}
+      ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+      ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      ADZUNA_SCAN_INTERVAL: ${ADZUNA_SCAN_INTERVAL:-24h}
+    networks: [backend, egress]
+    depends_on: *after-setup
+
+networks:
+  backend:
+    internal: true   # no internet
+  egress: {}         # internet: api, scanner
+  published: {}      # host ports for db and mail
+
+volumes:
+  pgdata:
+    external: true
+    name: jobradar-pgdata   # created by `make db-up`
