@@ -153,7 +153,7 @@ image-scan:
 		docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
 			--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
 			-v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
-			$(TRIVY_IMAGE) image --input /work/$$t.tar --scanners vuln \
+			$(TRIVY_IMAGE) image --input /work/$$t.tar --scanners vuln --disable-telemetry --skip-version-check \
 			--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --timeout 15m || exit 1; \
 	done
 
@@ -162,7 +162,7 @@ config-scan:
 	@docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
 		--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
 		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
-		$(TRIVY_IMAGE) config --severity HIGH,CRITICAL --exit-code 1 --no-progress --timeout 15m /src
+		$(TRIVY_IMAGE) config --quiet --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 --timeout 15m /src
 reclassify:
 	go run ./cmd/scanner -reclassify
 
