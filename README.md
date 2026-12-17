@@ -92,7 +92,8 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
 - **PostgreSQL 17**
 - **GitHub Actions** CI: unit tests, database tests run as each production role, migration
   round trips, an end-to-end email test with Mailpit, `govulncheck`, `staticcheck`, `gosec`, `gitleaks`; plus CodeQL code scanning
-- Planned: Docker, k3s on Oracle Cloud, Terraform, Ansible, ArgoCD (GitOps), Cloudflare, Prometheus and Grafana
+- **Docker:** one multi-stage Dockerfile builds a distroless, non-root image per program; Compose runs the full stack; CI scans every image with Trivy
+- Planned: k3s on Oracle Cloud, Terraform, Ansible, ArgoCD (GitOps), Cloudflare, Prometheus and Grafana
 
 ## Security by design
 - **Least privilege in the database.** Each service connects as its own role, with column-level
@@ -114,6 +115,10 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
 - **Data minimization.** Unconfirmed sign-ups, used tokens and old matches are deleted on a schedule.
 - No secrets or email addresses in logs; identical responses to prevent account enumeration;
   per-IP rate limits; security headers; strict JSON input validation plus database `CHECK` constraints.
+  - **Locked-down containers.** Distroless images with no shell or package manager, running as uid 65532
+  with a read-only root filesystem, all Linux capabilities dropped and `no-new-privileges`. The database
+  network is internal (no internet); only the API and scanner can reach out, and every published port
+  binds to `127.0.0.1`. Base images are pinned by digest, and CI fails on fixable HIGH/CRITICAL vulnerabilities.
 - Pinned tool versions, and GitHub Actions pinned to commit SHAs.
 - See [docs/security-conventions.md](docs/security-conventions.md) and [SECURITY.md](SECURITY.md).
 
@@ -143,6 +148,33 @@ make notify                 # send the due emails (see them at localhost:8025)
 | `make discover` | Find ATS boards for the companies in `db/seed/watchlist.txt` |
 | `make reclassify` | Re-run the classifier over stored jobs after improving its rules |
 | `make db-status` | Show applied migrations |
+
+## Run with Docker
+Requires Docker with Compose v2 and make.
+
+```bash
+cp .env.example .env        # then set your own passwords (openssl rand -hex 16)
+make up                     # creates the data volume if needed, builds and starts everything
+make db-seed                # starter companies (needs Go; the database is on 127.0.0.1:5432)
+```
+
+Compose starts the database and Mailpit, runs the migrations and creates the roles, then starts
+the API (localhost:8080), matcher and notifier. The scanner only runs on demand:
+
+```bash
+docker compose --profile scan run --rm scanner -once
+docker compose logs -f api   # follow a service's logs
+make down                    # stop everything; the data volume is kept
+```
+
+| Command | What it does |
+|---|---|
+| `make images` | Build every program image |
+| `make image-scan` | Trivy vulnerability scan of each image |
+| `make config-scan` | Trivy misconfiguration scan of the repo |
+
+`make up` and `make db-up` use the same container names, so stop one setup
+(`make down`, or `make db-down mail-down`) before starting the other.
 
 ## API
 | Method | Path | Purpose |
