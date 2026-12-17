@@ -6,7 +6,11 @@ GOVULNCHECK_VERSION := v1.10.0
 STATICCHECK_VERSION := v0.8.2
 GOSEC_VERSION       := v2.30.0
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match tools sec vuln lint secrets payments-csv
+# Pinned by digest: Trivy's releases were briefly compromised in March 2026 (CVE-2026-33634)
+TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+IMAGES      := api scanner matcher notifier migrate
+
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -130,6 +134,35 @@ mail-up: db-net
 mail-down:
 	docker rm -f jobradar-mail
 
+up:
+	@test -f .env || (echo ".env is missing (create it from .env.example)"; exit 1)
+	@docker volume inspect jobradar-pgdata >/dev/null 2>&1 || docker volume create jobradar-pgdata >/dev/null
+	docker compose up --build -d
+	docker compose ps
+
+down:
+	docker compose down
+
+images:
+	@for t in $(IMAGES); do docker build -q --target $$t -t job-radar-$$t:dev . >/dev/null || exit 1; echo "built job-radar-$$t:dev"; done
+
+image-scan:
+	@mkdir -p .cache/trivy
+	@for t in $(IMAGES); do \
+		docker save job-radar-$$t:dev -o .cache/trivy/$$t.tar || exit 1; \
+		docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+			--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
+			-v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
+			$(TRIVY_IMAGE) image --input /work/$$t.tar --scanners vuln --disable-telemetry --skip-version-check \
+			--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --timeout 15m || exit 1; \
+	done
+
+config-scan:
+	@mkdir -p .cache/trivy
+	@docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+		--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
+		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
+		$(TRIVY_IMAGE) config --quiet --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 --timeout 15m /src
 reclassify:
 	go run ./cmd/scanner -reclassify
 
