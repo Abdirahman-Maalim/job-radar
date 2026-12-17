@@ -229,3 +229,29 @@ jobs:
             fi
           done
           echo "OK: jobradar_notifier is limited to what sending needs"
+
+  images:
+    name: Container images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build every image
+        run: make images
+
+      - name: Every image runs as the non-root user
+        run: |
+          for t in api scanner matcher notifier migrate; do
+            u=$(docker image inspect job-radar-$t:dev --format '{{.Config.User}}')
+            [ "$u" = "65532:65532" ] || { echo "FAIL: $t runs as '$u'"; exit 1; }
+          done
+          echo "OK: every image runs as 65532:65532"
+
+      - name: Scan images for known vulnerabilities
+        run: make image-scan
+
+      - name: Scan the Dockerfile for misconfiguration
+        run: make config-scan
