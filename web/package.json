@@ -4,7 +4,7 @@
   "description": "The site's TypeScript and CSS. Built into internal/web/assets and embedded in the Go binary.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "check": "tsc --noEmit",
