@@ -167,4 +167,4 @@ networks:
 volumes:
   pgdata:
     external: true
-    name: jobradar-pgdata   # created by `make db-up`
+    name: jobradar-pgdata   # created by `make up` or `make db-up`
