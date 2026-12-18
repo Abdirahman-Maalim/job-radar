@@ -128,7 +128,7 @@ mail-up: db-net
 		docker start jobradar-mail >/dev/null && echo "jobradar-mail already exists: started"; \
 	else \
 		docker run -d --name jobradar-mail --network jobradar-net --restart unless-stopped \
-			-p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d; \
+			-p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721; \
 	fi
 
 mail-down:
@@ -163,6 +163,7 @@ config-scan:
 		--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
 		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
 		$(TRIVY_IMAGE) config --quiet --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 --timeout 15m /src
+
 reclassify:
 	go run ./cmd/scanner -reclassify
 
