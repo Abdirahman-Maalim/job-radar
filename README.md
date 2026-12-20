@@ -9,15 +9,17 @@ jobs that fit your languages, type of work and work mode, and emails them to you
 | Plan | Price | Language pairs | New jobs arrive |
 |------|-------|----------------|-----------------|
 | Free | $0 | up to 2 | after a delay (`FREE_DELIVERY_DELAY`, 12h in production) |
-| Paid | $5/month or $40/year | up to 6 | at once |
+| Paid | KES 650/month or KES 6,900/year | up to 6 | at once |
 
 A user is on the paid plan while a row in `subscriptions` has `paid_until` in the future.
 Only the payment provider's signed webhook writes that table, never a user's own request.
 After a paid plan ends, extra pairs stay saved but unused until the user upgrades again.
 
-> **Status:** the backend pipeline works end to end: sign-up, scanning, matching, email
-> alerts and one-click unsubscribe. Next: more job sources, self-service settings, the
-> website, then containers and deployment (k3s on Oracle Cloud, GitOps with ArgoCD).
+> **Status:** sign-up, scanning (12 careers systems plus the Jooble and Adzuna job boards),
+> matching, HTML email alerts, self-service settings, the website and Paystack billing all
+> work end to end. The stack runs in containers locally and on k3s, installed by Ansible.
+> Next: Kubernetes manifests, CloudNativePG and ArgoCD, then Terraform and Cloudflare
+> for production on Oracle Cloud.
 
 ## How it works
 
@@ -93,7 +95,8 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
 - **GitHub Actions** CI: unit tests, database tests run as each production role, migration
   round trips, an end-to-end email test with Mailpit, `govulncheck`, `staticcheck`, `gosec`, `gitleaks`; plus CodeQL code scanning
 - **Docker:** one multi-stage Dockerfile builds a distroless, non-root image per program; Compose runs the full stack; CI scans every image with Trivy
-- Planned: k3s on Oracle Cloud, Terraform, Ansible, ArgoCD (GitOps), Cloudflare, Prometheus and Grafana
+- **Ansible** installs k3s: pinned version, checksum-verified binary (see [deploy/README.md](deploy/README.md))
+- Planned: Kubernetes manifests, CloudNativePG, ArgoCD (GitOps), Terraform, Cloudflare Tunnel, Prometheus and Grafana on Oracle Cloud
 
 ## Security by design
 - **Least privilege in the database.** Each service connects as its own role, with column-level
@@ -175,6 +178,9 @@ make down                    # stop everything; the data volume is kept
 
 `make up` and `make db-up` use the same container names, so stop one setup
 (`make down`, or `make db-down mail-down`) before starting the other.
+
+## Deployment
+Production runs on k3s. See [deploy/README.md](deploy/README.md).
 
 ## API
 | Method | Path | Purpose |
