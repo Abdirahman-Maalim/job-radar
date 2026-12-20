@@ -1,0 +1,9 @@
+# Managed by Ansible.
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+disable:
+{% for c in k3s_disable %}
+  - {{ c }}
+{% endfor %}
+kubelet-arg:
+  - "eviction-hard={{ k3s_eviction_hard }}"
