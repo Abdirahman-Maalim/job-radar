@@ -1,0 +1,10 @@
+# Pinned on purpose: upgrade by changing this line in a PR.
+k3s_version: "v1.37.4+k3s1"
+
+# k3s release asset names per CPU architecture
+k3s_arch_suffix: { aarch64: "-arm64", x86_64: "" }
+k3s_sums_file: { aarch64: "sha256sum-arm64.txt", x86_64: "sha256sum-amd64.txt" }
+
+k3s_disable: [traefik, servicelb]
+k3s_eviction_hard: "memory.available<300Mi"
+k3s_kubeconfig_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"

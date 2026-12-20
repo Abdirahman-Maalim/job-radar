@@ -1,0 +1,6 @@
+all:
+  children:
+    k3s_servers:
+      hosts:
+        ubuntu-vm:
+          ansible_connection: local
