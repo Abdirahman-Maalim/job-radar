@@ -26,7 +26,7 @@ spec:
                 secretKeyRef: { name: postgres-app, key: password }
             - name: MIGRATION_DATABASE_URL
               value: postgres://jobradar:$(DB_PASSWORD)@postgres-rw:5432/jobradar?sslmode=verify-full&sslrootcert=/ca/ca.crt
-          securityContext: &locked-down
+          securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
@@ -50,7 +50,9 @@ spec:
               valueFrom:
                 secretKeyRef: { name: postgres-app, key: password }
           securityContext:
-            <<: *locked-down
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
             runAsUser: 26
           resources: *small
           volumeMounts:
