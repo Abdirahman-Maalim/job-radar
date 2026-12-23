@@ -59,7 +59,7 @@ func Digest(site emails.Site, to string, list []Job, unsubToken, manageToken str
 			b.WriteString(" | " + m)
 		}
 		b.WriteString("\n   " + j.URL + "\n")
-		via, viaURL := boardCredit(j.Source)
+		via, viaURL := boardCredit(j.Source, j.URL)
 		if via != "" {
 			b.WriteString("   via " + via + " (" + viaURL + ")\n")
 		}
@@ -90,12 +90,16 @@ func Digest(site emails.Site, to string, list []Job, unsubToken, manageToken str
 }
 
 // boardCredit names the job board a listing came from, linked to its site, as the
-// boards ask (Adzuna's terms: each listing labelled "Adzuna", linked to adzuna.co.uk).
-func boardCredit(source string) (name, link string) {
+// boards ask. Adzuna: each listing labelled "Adzuna", linked to adzuna.co.uk. Jooble:
+// credit linked to the country's own Jooble site, which is the one in the job's link.
+func boardCredit(source, jobURL string) (name, link string) {
 	switch source {
 	case "adzuna":
 		return "Adzuna", "https://www.adzuna.co.uk"
 	case "jooble":
+		if u, err := url.Parse(jobURL); err == nil && strings.HasSuffix(u.Host, ".jooble.org") {
+			return "Jooble", "https://" + u.Host
+		}
 		return "Jooble", "https://jooble.org"
 	}
 	return "", ""

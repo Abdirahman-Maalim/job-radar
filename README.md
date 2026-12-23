@@ -86,8 +86,9 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
   title and place) is skipped, and the board's copy closes as soon as the employer lists it.
 - **Closing:** a board shows only its best matches, so its jobs close after 7 days unseen,
   not after one missed scan.
-- **Credit:** emails say "via Adzuna" or "via Jooble", linked to the board.
-- **Keys:** never written to logs: errors from the HTTP client carry no URLs.
+- **Credit:** emails say "via Adzuna" or "via Jooble", linked to the board (Jooble: to that
+  country's site). The boards' own job links are never changed.
+- **Jooble keys:** one per country, from that country's site (`ke.jooble.org/api/about`).- **Keys:** never written to logs: errors from the HTTP client carry no URLs.
 
 ## Tech stack
 - **Go** (standard library `net/http` and `log/slog`, `pgx`, `goose`)

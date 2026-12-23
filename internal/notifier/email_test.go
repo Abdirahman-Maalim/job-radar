@@ -56,6 +56,29 @@ func TestDigest(t *testing.T) {
 	}
 }
 
+// Jooble's terms: its link stays exactly as sent, and the credit goes to that country's site.
+func TestJoobleCredit(t *testing.T) {
+	link := "https://ke.jooble.org/desc/-123?ckey=somali+interpreter&rgn=-1&pos=1&elckey=99"
+	msg := Digest(emails.Site{Name: "TJ", BaseURL: "https://jobs.example"}, "a@example.com", []Job{
+		{ID: "1", Title: "Somali Interpreter", Company: "Acme", URL: link, Source: "jooble"},
+	}, "T", "M")
+	if !strings.Contains(msg.Body, "\n   "+link+"\n") || !strings.Contains(msg.Body, "via Jooble (https://ke.jooble.org)") {
+		t.Errorf("body:\n%s", msg.Body)
+	}
+	if !strings.Contains(msg.HTML, `href="https://ke.jooble.org"`) {
+		t.Error("html: Jooble credit missing")
+	}
+	for url, want := range map[string]string{
+		"https://jooble.org/desc/1":         "https://jooble.org",
+		"https://jooble.org.evil.example/1": "https://jooble.org",
+		"https://eviljooble.org/desc/1":     "https://jooble.org",
+	} {
+		if _, got := boardCredit("jooble", url); got != want {
+			t.Errorf("%s: credit %s, want %s", url, got, want)
+		}
+	}
+}
+
 func TestDigestSingular(t *testing.T) {
 	msg := Digest(emails.Site{Name: "TJ", BaseURL: "https://x"}, "a@example.com", []Job{{ID: "1", Title: "T", Company: "C", URL: "https://e.com"}}, "t", "m")
 	if msg.Subject != "1 new job match" {
