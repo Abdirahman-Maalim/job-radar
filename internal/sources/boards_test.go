@@ -41,12 +41,23 @@ func TestJoobleFetch(t *testing.T) {
 		t.Fatalf("got %d jobs from %d calls", len(got), calls.Load())
 	}
 	j := got[0]
-	if j.Source != "jooble" || j.ExternalID != "-123456789" || j.CompanyName != "Acme Language" || j.Title != "Somali Interpreter" ||
+	if j.Source != "jooble" || j.ExternalID != "us:-123456789" || j.CompanyName != "Acme Language" || j.Title != "Somali Interpreter" ||
 		j.EmploymentType != "Full-time" || j.PostedAt == nil || j.PostedAt.Day() != 10 || j.Description != "Remote & on-site" {
 		t.Fatalf("job = %+v", j)
 	}
 	if _, err := b.Fetch(context.Background(), "Jooble (GB)", "gb"); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("no key for gb: %v", err)
+	}
+}
+
+// A key works only on the Jooble site of its own country.
+func TestJoobleSite(t *testing.T) {
+	for country, want := range map[string]string{
+		"us": "https://jooble.org", "gb": "https://uk.jooble.org", "ke": "https://ke.jooble.org",
+	} {
+		if got := joobleSite(country); got != want {
+			t.Errorf("%s: %s, want %s", country, got, want)
+		}
 	}
 }
 

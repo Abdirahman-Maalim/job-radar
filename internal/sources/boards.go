@@ -90,10 +90,22 @@ type Jooble struct {
 	Client   *Client
 	Keys     map[string]string // country -> key
 	Interval time.Duration
-	BaseURL  string // empty means the real API; tests point it at a fake server
+	BaseURL  string // empty means the country's real site; tests point it at a fake server}
 }
 
 func (b Jooble) Every() time.Duration { return b.Interval }
+
+// joobleSite is a country's own Jooble site. Each has its own database, and a key works
+// only on the site that issued it.
+func joobleSite(country string) string {
+	switch country {
+	case "us":
+		return "https://jooble.org"
+	case "gb":
+		return "https://uk.jooble.org"
+	}
+	return "https://" + country + ".jooble.org"
+}
 
 func (b Jooble) Fetch(ctx context.Context, _, country string) ([]jobs.Job, error) {
 	if !countrySlugRe.MatchString(country) {
@@ -105,7 +117,7 @@ func (b Jooble) Fetch(ctx context.Context, _, country string) ([]jobs.Job, error
 	}
 	base := b.BaseURL
 	if base == "" {
-		base = "https://jooble.org"
+		base = joobleSite(country)
 	}
 	byID := map[string]jobs.Job{}
 	var order []string
@@ -137,9 +149,9 @@ func (b Jooble) Fetch(ctx context.Context, _, country string) ([]jobs.Job, error
 			}
 			job := jobs.Job{
 				Source:         "jooble",
-				ExternalID:     id,
+				ExternalID:     country + ":" + id, // each country numbers its jobs separately
 				CompanyName:    j.Company,
-				URL:            j.Link,
+				URL:            j.Link, // never changed: Jooble counts clicks by it
 				Title:          jobs.HTMLToText(j.Title),
 				Location:       j.Location,
 				Description:    jobs.HTMLToText(j.Snippet),
