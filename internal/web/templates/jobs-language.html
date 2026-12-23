@@ -1,0 +1,28 @@
+{{define "main"}}
+{{with .Language}}
+<section class="wrap section">
+  <p class="hint"><a href="/jobs">All languages</a></p>
+  <h1 class="section-title">{{.Name}} jobs: <em>interpreting, translation and AI training</em></h1>
+  {{if .Jobs}}
+  <p class="section-lead">{{if gt .Total (len .Jobs)}}The newest {{len .Jobs}} of {{.Total}} open jobs.{{else}}{{.Total}} open {{if eq .Total 1}}job{{else}}jobs{{end}}.{{end}}
+     Every link goes to the employer. We never ask you for money or documents.</p>
+  <ul class="job-list">
+    {{range .Jobs}}<li class="job">
+      <a href="{{.URL}}" rel="nofollow noopener">{{.Title}}</a>
+      <span>{{.Meta}}</span>
+      <div class="job-foot"><em>{{.Services}}</em>{{if .Posted}}<span>Posted {{.Posted}}</span>{{end}}</div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="section-lead">No open {{.Name}} jobs right now. Sign up and we'll email you when one is posted.</p>
+  {{end}}
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2>New {{.Name}} jobs reach subscribers first.</h2>
+    <a class="btn btn-black" href="/#signup">Get free job alerts</a>
+  </div>
+</section>
+{{end}}
+{{end}}

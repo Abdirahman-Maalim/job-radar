@@ -1,6 +1,7 @@
 package classify
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/Abdirahman-Maalim/job-radar/internal/jobs"
@@ -14,6 +15,22 @@ func TestEveryLanguageHasADisplayName(t *testing.T) {
 	}
 	if LanguageName("fa") != "Persian (Farsi)" || LanguageName("xx") != "XX" {
 		t.Error("LanguageName")
+	}
+}
+
+func TestLanguageSlugs(t *testing.T) {
+	slugs := LanguageSlugs()
+	if len(slugs) != len(languageNames) {
+		t.Errorf("%d addresses for %d languages: two share one", len(slugs), len(languageNames))
+	}
+	ok := regexp.MustCompile(`^[a-z]+(-[a-z]+)*$`)
+	for slug := range slugs {
+		if !ok.MatchString(slug) {
+			t.Errorf("%q isn't a clean address", slug)
+		}
+	}
+	if slugs["somali"] != "so" || slugs["persian"] != "fa" || slugs["american-sign-language"] != "ase" {
+		t.Error("LanguageSlugs")
 	}
 }
 

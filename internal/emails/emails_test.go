@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-var site = Site{Name: "TranslationJobs", BaseURL: "https://jobs.example"}
+var site = Site{Name: "LanguageJobs", BaseURL: "https://jobs.example"}
 
 func TestDigestEscapesWhatComesFromTheInternet(t *testing.T) {
 	html, err := Digest(DigestData{Site: site, Heading: "2 new jobs", Jobs: []DigestJob{
@@ -50,7 +50,7 @@ func TestEveryEmailRenders(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if !strings.Contains(html, `href="https://jobs.example/`) || !strings.Contains(html, "TranslationJobs") {
+		if !strings.Contains(html, `href="https://jobs.example/`) || !strings.Contains(html, "LanguageJobs") {
 			t.Errorf("%s: button link or site name missing", name)
 		}
 	}

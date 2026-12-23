@@ -43,7 +43,7 @@ var (
 type SMTP struct {
 	Addr       string // host:port, e.g. localhost:1025 (Mailpit) or smtp.example.com:587
 	From       string // bare address, e.g. no-reply@example.com
-	FromName   string // shown as the sender, e.g. TranslationJobs; may be empty
+	FromName   string // shown as the sender, e.g. LanguageJobs; may be empty
 	Username   string
 	Password   string
 	RequireTLS bool // true outside development: refuse to send unencrypted

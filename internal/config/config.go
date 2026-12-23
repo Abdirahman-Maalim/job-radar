@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -25,6 +26,8 @@ type Config struct {
 	// Cloudflare's CF-IPCountry (VISITOR_COUNTRY_HEADER). Only set it behind a proxy that
 	// overwrites the header, or visitors could set it themselves. It only picks wording.
 	CountryHeader string
+	// PublicJobsDelay is how long new jobs are kept off the public pages (PUBLIC_JOBS_DELAY).
+	PublicJobsDelay time.Duration
 }
 
 // BillingConfig is how the paid plan is sold through Paystack.
@@ -72,6 +75,9 @@ func Load() (Config, error) {
 		return c, errors.New("TRUSTED_PROXY_HEADER must be empty or CF-Connecting-IP")
 	}
 	var err error
+	if c.PublicJobsDelay, err = time.ParseDuration(getenv("PUBLIC_JOBS_DELAY", "24h")); err != nil || c.PublicJobsDelay < 0 || c.PublicJobsDelay > 30*24*time.Hour {
+		return c, errors.New("PUBLIC_JOBS_DELAY must be a duration from 0s to 720h, such as 24h")
+	}
 	if c.Mail, err = LoadMail(env); err != nil {
 		return c, err
 	}
@@ -179,7 +185,7 @@ func LoadMail(env string) (MailConfig, error) {
 // LoadUnsubscribeSecret reads the key that signs unsubscribe links: at least 32 random bytes, hex-encoded.
 // LoadSiteName reads SITE_NAME, the name on pages and the sender name on emails.
 func LoadSiteName() (string, error) {
-	name := orDefault(strings.TrimSpace(os.Getenv("SITE_NAME")), "TranslationJobs")
+	name := orDefault(strings.TrimSpace(os.Getenv("SITE_NAME")), "LanguageJobs")
 	if len(name) > 60 || strings.ContainsAny(name, "<>\"\r\n") {
 		return "", errors.New("SITE_NAME must be at most 60 characters, without <, >, quotes or line breaks")
 	}
