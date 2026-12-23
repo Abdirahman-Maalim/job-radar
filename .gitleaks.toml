@@ -1,0 +1,11 @@
+# The default rules, plus one exception: values encrypted by Sealed Secrets.
+# A plain value in the same file is still reported.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Sealed Secrets ciphertext"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^deploy/k8s/overlays/[a-z]+/app-secrets\.yaml$''']
+regexes = ['''^\s+[A-Z_]+: Ag[A-Za-z0-9+/]{600,}={0,2}\s*$''']

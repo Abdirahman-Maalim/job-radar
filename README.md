@@ -96,7 +96,8 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
   round trips, an end-to-end email test with Mailpit, `govulncheck`, `staticcheck`, `gosec`, `gitleaks`; plus CodeQL code scanning
 - **Docker:** one multi-stage Dockerfile builds a distroless, non-root image per program; Compose runs the full stack; CI scans every image with Trivy
 - **Ansible** installs k3s: pinned version, checksum-verified binary (see [deploy/README.md](deploy/README.md))
-- Planned: Kubernetes manifests, CloudNativePG, ArgoCD (GitOps), Terraform, Cloudflare Tunnel, Prometheus and Grafana on Oracle Cloud
+- **Kubernetes** runs the programs, the CloudNativePG database and Sealed Secrets (`deploy/k8s`)
+- Planned: network policies, ArgoCD (GitOps), Terraform, Cloudflare Tunnel, Prometheus and Grafana on Oracle Cloud
 
 ## Security by design
 - **Least privilege in the database.** Each service connects as its own role, with column-level

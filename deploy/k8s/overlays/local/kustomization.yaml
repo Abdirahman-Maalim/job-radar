@@ -1,18 +1,31 @@
-# This VM: smaller disk and images built here. Everything else as in base.
+# The VM: images built here, Mailpit instead of real email, a smaller disk.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: job-radar
 resources:
   - ../../base
+  - mail.yaml
+  - app-secrets.yaml
 images:
-  - name: job-radar-migrate
-    newTag: dev
+  - { name: job-radar-api, newTag: dev }
+  - { name: job-radar-matcher, newTag: dev }
+  - { name: job-radar-notifier, newTag: dev }
+  - { name: job-radar-scanner, newTag: dev }
+  - { name: job-radar-migrate, newTag: dev }
+configMapGenerator:
+  - name: config
+    behavior: merge
+    literals:
+      - APP_ENV=development
+      - PUBLIC_BASE_URL=http://localhost:8080
+      - SMTP_ADDR=mail:1025
+      - MAIL_FROM=no-reply@jobradar.local
 patches:
   - patch: |
       apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
       metadata:
         name: postgres
-        namespace: job-radar
       spec:
         storage:
           size: 1Gi

@@ -1,0 +1,43 @@
+# Pairs new jobs with subscribers. Database only: no secrets besides its own login.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matcher
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: matcher }
+  template:
+    metadata:
+      labels: { app: matcher }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: matcher
+          image: job-radar-matcher
+          envFrom:
+            - configMapRef: { name: config }
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-matcher-password, key: password }
+            - name: MATCHER_DATABASE_URL
+              value: postgres://jobradar_matcher:$(DB_PASSWORD)@postgres-rw:5432/jobradar?sslmode=verify-full&sslrootcert=/ca/ca.crt&statement_timeout=60s
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          volumeMounts:
+            - { name: db-ca, mountPath: /ca, readOnly: true }
+      volumes:
+        - name: db-ca
+          secret:
+            secretName: postgres-ca
+            items: [{ key: ca.crt, path: ca.crt }]
