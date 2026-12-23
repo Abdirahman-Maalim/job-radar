@@ -9,7 +9,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Open creates a bounded connection pool and verifies the database is reachable.
+// startTimeout is how long Open waits for the database to answer.
+const startTimeout = 30 * time.Second
+
+// Open creates a bounded connection pool and waits until the database answers.
 func Open(ctx context.Context, databaseURL, appName string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
@@ -29,11 +32,20 @@ func Open(ctx context.Context, databaseURL, appName string) (*pgxpool.Pool, erro
 		return nil, fmt.Errorf("db: create pool: %w", err)
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	// Keep trying: in Kubernetes a new pod's connections are refused until its network
+	// policies are in place, a moment after it starts.
+	waitCtx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("db: ping: %w", err)
+	for {
+		err := pool.Ping(waitCtx)
+		if err == nil {
+			return pool, nil
+		}
+		select {
+		case <-waitCtx.Done():
+			pool.Close()
+			return nil, fmt.Errorf("db: ping: %w", err)
+		case <-time.After(time.Second):
+		}
 	}
-	return pool, nil
 }
