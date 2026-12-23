@@ -41,3 +41,13 @@ The scanner runs hourly. To run it now:
 ```bash
 kubectl create job -n job-radar --from=cronjob/scanner scan-now
 ```
+
+Two checks:
+
+```bash
+make k8s-check      # manifests against the Kubernetes schemas; needs no cluster, runs in CI
+make k8s-netcheck   # what each program can reach on the running cluster
+```
+
+`base/network.yaml` blocks all traffic, then opens what each program needs. A program that
+needs a new connection needs a rule there first.

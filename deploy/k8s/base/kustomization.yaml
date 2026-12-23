@@ -11,6 +11,7 @@ resources:
   - matcher.yaml
   - notifier.yaml
   - scanner.yaml
+  - network.yaml
 # Settings that aren't secret. Changing one restarts the programs that read it.
 # Every overlay adds PUBLIC_BASE_URL, SMTP_ADDR and MAIL_FROM.
 configMapGenerator:

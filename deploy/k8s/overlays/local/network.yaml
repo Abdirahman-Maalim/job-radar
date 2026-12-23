@@ -1,0 +1,32 @@
+# Mailpit replaces the mail provider: api and notifier may send to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-mailpit
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [api, notifier] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: mail }
+      ports:
+        - { protocol: TCP, port: 1025 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailpit
+spec:
+  podSelector:
+    matchLabels: { app: mail }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [api, notifier] }
+      ports:
+        - { protocol: TCP, port: 1025 }

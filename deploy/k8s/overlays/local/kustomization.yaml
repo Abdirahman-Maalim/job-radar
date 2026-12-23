@@ -5,6 +5,7 @@ namespace: job-radar
 resources:
   - ../../base
   - mail.yaml
+  - network.yaml
   - app-secrets.yaml
 images:
   - { name: job-radar-api, newTag: dev }
