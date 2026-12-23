@@ -1,0 +1,20 @@
+{{define "main"}}
+<section class="wrap section">
+  <h1 class="section-title">Language jobs, <em>by language</em></h1>
+  <p class="section-lead">Interpreting, translation, transcription and AI training jobs from employers' own careers pages. Pick a language.</p>
+  {{if .Languages}}
+  <ul class="lang-list">
+    {{range .Languages}}<li><a href="/jobs/{{.Slug}}"><b>{{.Name}}</b> <span>{{.Total}} open</span></a></li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p>No open jobs to show right now. New ones are added every day.</p>
+  {{end}}
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2>New jobs reach subscribers first.</h2>
+    <a class="btn btn-black" href="/#signup">Get free job alerts</a>
+  </div>
+</section>
+{{end}}

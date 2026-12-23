@@ -18,6 +18,7 @@ import (
 	"github.com/Abdirahman-Maalim/job-radar/internal/config"
 	"github.com/Abdirahman-Maalim/job-radar/internal/db"
 	"github.com/Abdirahman-Maalim/job-radar/internal/httpx"
+	"github.com/Abdirahman-Maalim/job-radar/internal/listings"
 	"github.com/Abdirahman-Maalim/job-radar/internal/mail"
 	"github.com/Abdirahman-Maalim/job-radar/internal/manage"
 	"github.com/Abdirahman-Maalim/job-radar/internal/plan"
@@ -91,7 +92,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	// The site: pages rendered once now, so a template or missing build fails start-up.
-	site := web.Site{Name: cfg.SiteName, ContactEmail: cfg.ContactEmail,
+	site := web.Site{Name: cfg.SiteName, BaseURL: cfg.Mail.PublicBaseURL, ContactEmail: cfg.ContactEmail,
 		FreePairs: plan.FreeLanguagePairs, PaidPairs: plan.PaidLanguagePairs}
 	if cfg.Billing != nil {
 		site.PriceMonthKES, site.PriceYearKES = cfg.Billing.PricesKES["month"], cfg.Billing.PricesKES["year"]
@@ -101,8 +102,17 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	jobPages, err := web.NewJobPages(site)
+	if err != nil {
+		return err
+	}
+	go jobPages.Loop(ctx, func(ctx context.Context) ([]listings.Job, error) {
+		return listings.Open(ctx, pool, cfg.PublicJobsDelay)
+	}, 10*time.Minute, logger)
+
 	mux := http.NewServeMux()
 	pages.Register(mux)
+	jobPages.Register(mux)
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("GET /readyz", readyz(pool, logger))
 	mux.Handle("POST /api/signup", signupLimiter.Middleware(http.HandlerFunc(signupHandler.Signup)))

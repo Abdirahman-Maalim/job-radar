@@ -79,7 +79,7 @@ func parse(t *testing.T, raw string) (*mail.Message, map[string]string) {
 
 func TestComposeSendsTextAndHTML(t *testing.T) {
 	long := strings.Repeat("Interpreter wanted — Somali ", 60) // one line far over SMTP's 998
-	raw, err := SMTP{From: "alerts@example.com", FromName: "TranslationJobs"}.compose(Message{
+	raw, err := SMTP{From: "alerts@example.com", FromName: "LanguageJobs"}.compose(Message{
 		To: "a@example.com", Subject: "3 new jobs · Somali → English", Body: long, HTML: "<p>" + long + "</p>",
 	})
 	if err != nil {
@@ -99,7 +99,7 @@ func TestComposeSendsTextAndHTML(t *testing.T) {
 		t.Fatalf("subject = %q", subject)
 	}
 	from, err := mail.ParseAddress(m.Header.Get("From"))
-	if err != nil || from.Name != "TranslationJobs" || from.Address != "alerts@example.com" {
+	if err != nil || from.Name != "LanguageJobs" || from.Address != "alerts@example.com" {
 		t.Fatalf("from = %v %v", from, err)
 	}
 }

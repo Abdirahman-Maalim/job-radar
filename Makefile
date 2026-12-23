@@ -95,7 +95,7 @@ test-integration:
 	@TEST_OWNER_DATABASE_URL="$(MIGRATION_DATABASE_URL)" TEST_SCANNER_DATABASE_URL="$(SCANNER_DATABASE_URL)" \
 		TEST_NOTIFIER_DATABASE_URL="$(NOTIFIER_DATABASE_URL)" TEST_APP_DATABASE_URL="$(DATABASE_URL)" \
 		TEST_MATCHER_DATABASE_URL="$(MATCHER_DATABASE_URL)" \
-		go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup ./internal/manage ./internal/matcher ./internal/billing
+		go test -race -count=1 -v ./internal/scanner ./internal/notifier ./internal/signup ./internal/manage ./internal/matcher ./internal/billing ./internal/listings
 
 build: web
 	CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api

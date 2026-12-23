@@ -1,5 +1,5 @@
 {
-  "name": "translationjobs-web",
+  "name": "languagejobs-web",
   "private": true,
   "description": "The site's TypeScript and CSS. Built into internal/web/assets and embedded in the Go binary.",
   "type": "module",

@@ -134,6 +134,17 @@ var languageNames = map[string]string{
 	"zu":  "Zulu",
 }
 
+// LanguageSlugs maps each language's address on the website to its code: "somali" -> "so".
+// The part in brackets is left out: "Persian (Farsi)" is at /jobs/persian.
+func LanguageSlugs() map[string]string {
+	slugs := make(map[string]string, len(languageNames))
+	for code, name := range languageNames {
+		name, _, _ = strings.Cut(name, " (")
+		slugs[strings.ReplaceAll(strings.ToLower(name), " ", "-")] = code
+	}
+	return slugs
+}
+
 // LanguageName is the display name for a code, or the code in capitals if unknown.
 func LanguageName(code string) string {
 	if n, ok := languageNames[code]; ok {

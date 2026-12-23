@@ -99,7 +99,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is not set in .env}
       UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is not set in .env}
-      SITE_NAME: ${SITE_NAME:-TranslationJobs}
+      SITE_NAME: ${SITE_NAME:-LanguageJobs}
+      PUBLIC_JOBS_DELAY: ${PUBLIC_JOBS_DELAY:-24h}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       TRUSTED_PROXY_HEADER: ${TRUSTED_PROXY_HEADER:-}
       VISITOR_COUNTRY_HEADER: ${VISITOR_COUNTRY_HEADER:-}
@@ -139,7 +140,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is not set in .env}
       UNSUBSCRIBE_SECRET: ${UNSUBSCRIBE_SECRET:?UNSUBSCRIBE_SECRET is not set in .env}
-      SITE_NAME: ${SITE_NAME:-TranslationJobs}
+      SITE_NAME: ${SITE_NAME:-LanguageJobs}
     depends_on: *after-setup
 
   scanner:

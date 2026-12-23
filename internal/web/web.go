@@ -28,7 +28,8 @@ var files embed.FS
 
 // Site is what the pages need to know about this installation.
 type Site struct {
-	Name          string // e.g. "TranslationJobs"
+	Name          string // e.g. "LanguageJobs"
+	BaseURL       string // e.g. "https://jobs.example", for canonical links and the sitemap
 	ContactEmail  string // shown on the privacy page; may be empty
 	PriceMonthKES int64  // 0 when billing is off: the paid plan is shown as "coming soon"
 	PriceYearKES  int64
@@ -39,16 +40,19 @@ type Site struct {
 // Billing reports whether the paid plan can be bought.
 func (s Site) Billing() bool { return s.PriceMonthKES > 0 && s.PriceYearKES > 0 }
 
-type page struct{ file, title, script string }
+type page struct {
+	file, title, script string
+	public              bool // may appear in search results; the others open from email links
+}
 
 // pages maps a URL path to its template, title and script.
 var pages = map[string]page{
-	"/":             {"index", "Translation and interpreting jobs in your inbox", "home.js"},
-	"/confirm":      {"confirm", "Confirm your email", "confirm.js"},
-	"/unsubscribe":  {"unsubscribe", "Unsubscribe", "unsubscribe.js"},
-	"/privacy":      {"privacy", "Privacy", ""},
-	"/manage":       {"manage", "My alerts", "manage.js"},
-	"/billing/done": {"billing-done", "Thank you", "billing-done.js"},
+	"/":             {"index", "Interpreting, translation and AI training jobs in your inbox", "home.js", true},
+	"/confirm":      {"confirm", "Confirm your email", "confirm.js", false},
+	"/unsubscribe":  {"unsubscribe", "Unsubscribe", "unsubscribe.js", false},
+	"/privacy":      {"privacy", "Privacy", "", true},
+	"/manage":       {"manage", "My alerts", "manage.js", false},
+	"/billing/done": {"billing-done", "Thank you", "billing-done.js", false},
 }
 
 // requiredAssets must exist besides each page's script.
@@ -114,7 +118,10 @@ func newHandler(site Site, fsys fs.FS) (*Handler, error) {
 		h.pages[route] = map[bool][]byte{}
 		for _, kenya := range []bool{false, true} {
 			var b bytes.Buffer
-			data := map[string]any{"Site": site, "Title": p.title, "Script": p.script, "Year": time.Now().Year(), "Kenya": kenya}
+			data := map[string]any{"Site": site, "Title": p.title, "Script": p.script, "Year": time.Now().Year(), "Kenya": kenya, "NoIndex": !p.public}
+			if p.public {
+				data["Canonical"] = site.BaseURL + route
+			}
 			if err := t.ExecuteTemplate(&b, "base", data); err != nil {
 				return nil, fmt.Errorf("web: render %s: %w", p.file, err)
 			}

@@ -18,6 +18,7 @@ configMapGenerator:
     behavior: merge
     literals:
       - APP_ENV=development
+      - PUBLIC_JOBS_DELAY=0s
       - PUBLIC_BASE_URL=http://localhost:8080
       - SMTP_ADDR=mail:1025
       - MAIL_FROM=no-reply@jobradar.local

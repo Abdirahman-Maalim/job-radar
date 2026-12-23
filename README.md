@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Abdirahman-Maalim/job-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdirahman-Maalim/job-radar/actions/workflows/ci.yml)
 
-Free job alerts for translators and interpreters in **every language pair**.
+Language job alerts (interpreting, translation, transcription, AI training) in **every language pair**.
 Sign up with your language pairs: job-radar watches company career pages, finds the
 jobs that fit your languages, type of work and work mode, and emails them to you.
 
@@ -66,6 +66,12 @@ Content Security Policy (only our own scripts and styles, nothing inline, no thi
 email links carry their token after `#`, which never reaches a server and is removed from the
 address bar as soon as the page reads it. Fonts (Inter and Space Grotesk, OFL) are bundled and
 served from our own domain, so no font service sees our visitors.
+
+**Public job pages:** `/jobs` lists every language with open jobs and `/jobs/somali` shows one
+language's newest 50. The API rebuilds them every 10 minutes and serves them from memory, so
+visitors never cause a database query. New jobs appear there after `PUBLIC_JOBS_DELAY` (24h), so
+subscribers see them first. Jobs from Jooble and Adzuna are left out: they are allowed in emails
+only. `/sitemap.xml` lists the languages with jobs; pages opened from email links are `noindex`.
 
 Payment options follow the visitor's country: people in Kenya see M-Pesa next to card, everyone
 else sees card. The page uses the country header from the proxy (`VISITOR_COUNTRY_HEADER`), and
@@ -189,6 +195,8 @@ Production runs on k3s. See [deploy/README.md](deploy/README.md).
 |---|---|---|
 | GET | `/healthz` | Liveness: the process is up |
 | GET | `/readyz` | Readiness: the database is reachable |
+| GET | `/jobs`, `/jobs/{language}` | Open jobs by language |
+| GET | `/sitemap.xml`, `/robots.txt` | For search engines |
 | POST | `/api/signup` | Register; sends a confirmation email listing the chosen pairs |
 | POST | `/api/confirm` | Confirm with the emailed token |
 | POST | `/api/unsubscribe` | One-click unsubscribe with a signed token |
