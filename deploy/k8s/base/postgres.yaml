@@ -1,0 +1,26 @@
+# CloudNativePG runs this database. Programs connect to the service "postgres-rw".
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+spec:
+  instances: 1
+  # Same version as compose.yaml. Digest from the CloudNativePG image catalog.
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612210809-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
+  # No password login for the superuser.
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: jobradar
+      # Owns the tables and runs the migrations. Its password is generated into
+      # the Secret "postgres-app".
+      owner: jobradar
+  postgresql:
+    parameters:
+      max_connections: "60"
+      shared_buffers: 64MB
+  storage:
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }

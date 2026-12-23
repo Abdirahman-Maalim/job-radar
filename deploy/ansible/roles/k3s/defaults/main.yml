@@ -6,5 +6,6 @@ k3s_arch_suffix: { aarch64: "-arm64", x86_64: "" }
 k3s_sums_file: { aarch64: "sha256sum-arm64.txt", x86_64: "sha256sum-amd64.txt" }
 
 k3s_disable: [traefik, servicelb]
-k3s_eviction_hard: "memory.available<300Mi"
+# Replaces k3s's own list, so its disk limits are repeated here.
+k3s_eviction_hard: "memory.available<300Mi,nodefs.available<5%,imagefs.available<5%"
 k3s_kubeconfig_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
