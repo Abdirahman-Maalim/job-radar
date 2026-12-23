@@ -20,3 +20,11 @@ current stable version:
 ```bash
 curl -s -o /dev/null -w '%{redirect_url}\n' https://update.k3s.io/v1-release/channels/stable
 ```
+## Kubernetes (`deploy/k8s`)
+
+`base/` is the same everywhere; `overlays/` holds what differs per environment.
+
+```bash
+make k8s-operators   # CloudNativePG: pinned version, checksum-verified
+make k8s-local       # job-radar on this machine's k3s
+```

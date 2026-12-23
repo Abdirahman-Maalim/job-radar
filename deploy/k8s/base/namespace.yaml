@@ -1,0 +1,11 @@
+# "restricted" makes the API server reject any pod that runs as root, keeps
+# capabilities, allows privilege escalation or mounts host paths.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: job-radar
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.37
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.37

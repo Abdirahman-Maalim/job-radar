@@ -9,8 +9,10 @@ GOSEC_VERSION       := v2.30.0
 # Pinned by digest: Trivy's releases were briefly compromised in March 2026 (CVE-2026-33634)
 TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 IMAGES      := api scanner matcher notifier migrate
+CNPG_VERSION := 1.31.0
+CNPG_SHA256  := 8c21ba315125dc9b32f7c7e91dd25afd417b13865d5d4b1fd924b3387a404520
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-local tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -163,6 +165,16 @@ config-scan:
 		--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
 		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
 		$(TRIVY_IMAGE) config --quiet --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 --timeout 15m /src
+
+k8s-operators:
+	@mkdir -p .cache/k8s
+	curl -fsSL -o .cache/k8s/cnpg.yaml https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v$(CNPG_VERSION)/cnpg-$(CNPG_VERSION).yaml
+	echo "$(CNPG_SHA256)  .cache/k8s/cnpg.yaml" | sha256sum -c -
+	kubectl apply --server-side -f .cache/k8s/cnpg.yaml
+	kubectl wait -n cnpg-system --for=condition=Available deployment/cnpg-controller-manager --timeout=20m
+
+k8s-local:
+	kubectl apply -k deploy/k8s/overlays/local
 
 reclassify:
 	go run ./cmd/scanner -reclassify
