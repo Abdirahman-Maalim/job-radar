@@ -70,7 +70,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     user: postgres
-    command: ["psql", "-q", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "jobradar", "-d", "jobradar", "-f", "/roles.sql"]
+    command: ["psql", "-q", "-v", "ON_ERROR_STOP=1", "-h", "db", "-U", "jobradar", "-d", "jobradar", "-f", "/roles.sql", "-f", "/grants.sql"]
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is not set in .env}
@@ -79,6 +79,7 @@ services:
       NOTIFIER_DB_PASSWORD: ${NOTIFIER_DB_PASSWORD:?NOTIFIER_DB_PASSWORD is not set in .env}
     volumes:
       - ./db/roles.sql:/roles.sql:ro
+      - ./db/grants.sql:/grants.sql:ro
     logging: *logging
     networks: [backend]
     depends_on:

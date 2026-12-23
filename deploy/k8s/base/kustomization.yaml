@@ -4,3 +4,6 @@ namespace: job-radar
 resources:
   - namespace.yaml
   - postgres.yaml
+  - roles.yaml
+  - migrate.yaml
+  - ../../../db

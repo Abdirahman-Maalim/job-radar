@@ -136,7 +136,7 @@ jobs:
           SCANNER_DB_PASSWORD: ci-throwaway-scanner
           MATCHER_DB_PASSWORD: ci-throwaway-matcher
           NOTIFIER_DB_PASSWORD: ci-throwaway-notifier
-        run: psql -v ON_ERROR_STOP=1 -q -f db/roles.sql
+        run: psql -v ON_ERROR_STOP=1 -q -f db/roles.sql -f db/grants.sql
 
       - name: The app role can read rows but cannot change the schema
         env:

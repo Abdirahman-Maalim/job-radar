@@ -1,8 +1,11 @@
-# The VM: smaller disk, everything else as in base.
+# This VM: smaller disk and images built here. Everything else as in base.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+images:
+  - name: job-radar-migrate
+    newTag: dev
 patches:
   - patch: |
       apiVersion: postgresql.cnpg.io/v1

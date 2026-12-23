@@ -1,0 +1,45 @@
+# The limited database users. CloudNativePG creates each one and generates its
+# password into the Secret "<name>-password". What they may do: db/grants.sql.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: db-app
+spec:
+  cluster: { name: postgres }
+  name: jobradar_app
+  login: true
+  connectionLimit: 20
+  password: { mode: generate }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: db-scanner
+spec:
+  cluster: { name: postgres }
+  name: jobradar_scanner
+  login: true
+  connectionLimit: 10
+  password: { mode: generate }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: db-matcher
+spec:
+  cluster: { name: postgres }
+  name: jobradar_matcher
+  login: true
+  connectionLimit: 5
+  password: { mode: generate }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: db-notifier
+spec:
+  cluster: { name: postgres }
+  name: jobradar_notifier
+  login: true
+  connectionLimit: 5
+  password: { mode: generate }
