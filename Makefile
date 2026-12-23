@@ -12,7 +12,7 @@ IMAGES      := api scanner matcher notifier migrate
 CNPG_VERSION := 1.31.0
 CNPG_SHA256  := 8c21ba315125dc9b32f7c7e91dd25afd417b13865d5d4b1fd924b3387a404520
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-local tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-local tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -25,7 +25,7 @@ db-roles:
 	@test -n "$(SCANNER_DB_PASSWORD)" || (echo "SCANNER_DB_PASSWORD is not set in .env"; exit 1)
 	@test -n "$(MATCHER_DB_PASSWORD)" || (echo "MATCHER_DB_PASSWORD is not set in .env"; exit 1)
 	@test -n "$(NOTIFIER_DB_PASSWORD)" || (echo "NOTIFIER_DB_PASSWORD is not set in .env"; exit 1)
-	docker exec -i -e APP_DB_PASSWORD -e SCANNER_DB_PASSWORD -e MATCHER_DB_PASSWORD -e NOTIFIER_DB_PASSWORD jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar < db/roles.sql
+	cat db/roles.sql db/grants.sql | docker exec -i -e APP_DB_PASSWORD -e SCANNER_DB_PASSWORD -e MATCHER_DB_PASSWORD -e NOTIFIER_DB_PASSWORD jobradar-db psql -q -v ON_ERROR_STOP=1 -U jobradar -d jobradar
 
 notify:
 	go run ./cmd/notifier -once
@@ -173,8 +173,13 @@ k8s-operators:
 	kubectl apply --server-side -f .cache/k8s/cnpg.yaml
 	kubectl wait -n cnpg-system --for=condition=Available deployment/cnpg-controller-manager --timeout=20m
 
+k8s-images: images
+	@for t in $(IMAGES); do docker save job-radar-$$t:dev | sudo k3s ctr images import - >/dev/null || exit 1; echo "loaded job-radar-$$t:dev"; done
+
 k8s-local:
+	kubectl delete job migrate -n job-radar --ignore-not-found
 	kubectl apply -k deploy/k8s/overlays/local
+	kubectl wait -n job-radar --for=condition=Complete job/migrate --timeout=5m
 
 reclassify:
 	go run ./cmd/scanner -reclassify

@@ -1,0 +1,66 @@
+# Creates or updates the tables, then sets what each database role may do.
+# Runs once per deployment; make k8s-local replaces it each time.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels: { app: migrate }
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: migrate
+          image: job-radar-migrate
+          env:
+            - name: APP_ENV
+              value: production
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-app, key: password }
+            - name: MIGRATION_DATABASE_URL
+              value: postgres://jobradar:$(DB_PASSWORD)@postgres-rw:5432/jobradar?sslmode=verify-full&sslrootcert=/ca/ca.crt
+          securityContext: &locked-down
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: &small
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          volumeMounts:
+            - { name: db-ca, mountPath: /ca, readOnly: true }
+      containers:
+        - name: grants
+          # The database's own image: it is already on the node and has psql.
+          image: ghcr.io/cloudnative-pg/postgresql:17.12-202612210809-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
+          command: [psql, --no-psqlrc, --quiet, --set=ON_ERROR_STOP=1, --file=/sql/grants.sql]
+          env:
+            - { name: PGHOST, value: postgres-rw }
+            - { name: PGDATABASE, value: jobradar }
+            - { name: PGUSER, value: jobradar }
+            - { name: PGSSLMODE, value: verify-full }
+            - { name: PGSSLROOTCERT, value: /ca/ca.crt }
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-app, key: password }
+          securityContext:
+            <<: *locked-down
+            runAsUser: 26
+          resources: *small
+          volumeMounts:
+            - { name: db-ca, mountPath: /ca, readOnly: true }
+            - { name: sql, mountPath: /sql, readOnly: true }
+      volumes:
+        # Only the certificate: the same Secret also holds the CA's private key.
+        - name: db-ca
+          secret:
+            secretName: postgres-ca
+            items: [{ key: ca.crt, path: ca.crt }]
+        - name: sql
+          configMap: { name: db-grants }

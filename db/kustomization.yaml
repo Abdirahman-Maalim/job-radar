@@ -1,0 +1,7 @@
+# Puts grants.sql into a ConfigMap for the migrate Job (deploy/k8s/base/migrate.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: db-grants
+    files:
+      - grants.sql

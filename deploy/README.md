@@ -26,5 +26,6 @@ curl -s -o /dev/null -w '%{redirect_url}\n' https://update.k3s.io/v1-release/cha
 
 ```bash
 make k8s-operators   # CloudNativePG: pinned version, checksum-verified
+make k8s-images      # build the images and load them into k3s
 make k8s-local       # job-radar on this machine's k3s
 ```
