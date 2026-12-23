@@ -1,0 +1,60 @@
+# Reads the job sources once an hour, then exits. Never two scans at the same time.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scanner
+spec:
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  # A scan missed by more than 10 minutes (machine asleep) waits for the next hour.
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3000
+      template:
+        metadata:
+          labels: { app: scanner }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: scanner
+              image: job-radar-scanner
+              args: [-once]
+              envFrom:
+                - configMapRef: { name: config }
+              env:
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: db-scanner-password, key: password }
+                - name: SCANNER_DATABASE_URL
+                  value: postgres://jobradar_scanner:$(DB_PASSWORD)@postgres-rw:5432/jobradar?sslmode=verify-full&sslrootcert=/ca/ca.crt&statement_timeout=30s
+                - name: JOOBLE_KEYS
+                  valueFrom:
+                    secretKeyRef: { name: app-secrets, key: JOOBLE_KEYS }
+                - name: ADZUNA_APP_ID
+                  valueFrom:
+                    secretKeyRef: { name: app-secrets, key: ADZUNA_APP_ID }
+                - name: ADZUNA_APP_KEY
+                  valueFrom:
+                    secretKeyRef: { name: app-secrets, key: ADZUNA_APP_KEY }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: db-ca, mountPath: /ca, readOnly: true }
+          volumes:
+            - name: db-ca
+              secret:
+                secretName: postgres-ca
+                items: [{ key: ca.crt, path: ca.crt }]

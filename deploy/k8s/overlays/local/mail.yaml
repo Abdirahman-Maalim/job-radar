@@ -1,0 +1,48 @@
+# Mailpit catches every email locally; nothing reaches a real inbox.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mail
+spec:
+  selector:
+    matchLabels: { app: mail }
+  template:
+    metadata:
+      labels: { app: mail }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mail
+          image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+          ports:
+            - { name: smtp, containerPort: 1025 }
+            - { name: web, containerPort: 8025 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: web }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 100Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mail
+spec:
+  selector: { app: mail }
+  ports:
+    - { name: smtp, port: 1025, targetPort: smtp }
+    - { name: web, port: 8025, targetPort: web }

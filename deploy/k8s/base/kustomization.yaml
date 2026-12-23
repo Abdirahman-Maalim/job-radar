@@ -7,3 +7,20 @@ resources:
   - roles.yaml
   - migrate.yaml
   - ../../../db
+  - api.yaml
+  - matcher.yaml
+  - notifier.yaml
+  - scanner.yaml
+# Settings that aren't secret. Changing one restarts the programs that read it.
+# Every overlay adds PUBLIC_BASE_URL, SMTP_ADDR and MAIL_FROM.
+configMapGenerator:
+  - name: config
+    literals:
+      - APP_ENV=production
+      - SITE_NAME=TranslationJobs
+      - MATCH_INTERVAL=5m
+      - NOTIFY_INTERVAL=2m
+      - FREE_DELIVERY_DELAY=12h
+      - PAYSTACK_PRICE_MONTHLY_KES=650
+      - PAYSTACK_PRICE_YEARLY_KES=6900
+      - BILLING_COUNTRIES=KE,UG,TZ,RW,ET,SO,NG,GH,ZA,ID,PH

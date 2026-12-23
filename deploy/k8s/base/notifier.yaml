@@ -1,0 +1,52 @@
+# Emails the matches to subscribers.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: notifier }
+  template:
+    metadata:
+      labels: { app: notifier }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: notifier
+          image: job-radar-notifier
+          envFrom:
+            - configMapRef: { name: config }
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-notifier-password, key: password }
+            - name: NOTIFIER_DATABASE_URL
+              value: postgres://jobradar_notifier:$(DB_PASSWORD)@postgres-rw:5432/jobradar?sslmode=verify-full&sslrootcert=/ca/ca.crt&statement_timeout=60s
+            - name: UNSUBSCRIBE_SECRET
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: UNSUBSCRIBE_SECRET }
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: SMTP_USERNAME }
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: SMTP_PASSWORD }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          volumeMounts:
+            - { name: db-ca, mountPath: /ca, readOnly: true }
+      volumes:
+        - name: db-ca
+          secret:
+            secretName: postgres-ca
+            items: [{ key: ca.crt, path: ca.crt }]

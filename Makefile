@@ -11,8 +11,11 @@ TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5
 IMAGES      := api scanner matcher notifier migrate
 CNPG_VERSION := 1.31.0
 CNPG_SHA256  := 8c21ba315125dc9b32f7c7e91dd25afd417b13865d5d4b1fd924b3387a404520
+SEALED_VERSION  := 0.41.2
+SEALED_SHA256   := 5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
+KUBESEAL_SHA256 := 8a73c0b252f6c0e8752a7a749da51f55a6e99dc5603e3bd29ed3c00ff9e82db2
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-local tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-seed k8s-open tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -164,22 +167,54 @@ config-scan:
 	@docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
 		--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
 		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/.cache/trivy:/work" -e TRIVY_CACHE_DIR=/work/db \
-		$(TRIVY_IMAGE) config --quiet --disable-telemetry --skip-version-check --severity HIGH,CRITICAL --exit-code 1 --timeout 15m /src
+		$(TRIVY_IMAGE) config --quiet --disable-telemetry --skip-version-check --skip-dirs .cache --severity HIGH,CRITICAL --exit-code 1 --timeout 15m /src
+
+SEALED_URL := https://github.com/bitnami-labs/sealed-secrets/releases/download/v$(SEALED_VERSION)
 
 k8s-operators:
 	@mkdir -p .cache/k8s
 	curl -fsSL -o .cache/k8s/cnpg.yaml https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v$(CNPG_VERSION)/cnpg-$(CNPG_VERSION).yaml
+	curl -fsSL -o .cache/k8s/sealed.yaml $(SEALED_URL)/controller.yaml
+	curl -fsSL -o .cache/k8s/kubeseal.tar.gz $(SEALED_URL)/kubeseal-$(SEALED_VERSION)-linux-arm64.tar.gz
 	echo "$(CNPG_SHA256)  .cache/k8s/cnpg.yaml" | sha256sum -c -
+	echo "$(SEALED_SHA256)  .cache/k8s/sealed.yaml" | sha256sum -c -
+	echo "$(KUBESEAL_SHA256)  .cache/k8s/kubeseal.tar.gz" | sha256sum -c -
+	tar -xzf .cache/k8s/kubeseal.tar.gz -C .cache/k8s kubeseal
 	kubectl apply --server-side -f .cache/k8s/cnpg.yaml
+	kubectl apply --server-side -f .cache/k8s/sealed.yaml
 	kubectl wait -n cnpg-system --for=condition=Available deployment/cnpg-controller-manager --timeout=20m
+	kubectl wait -n kube-system --for=condition=Available deployment/sealed-secrets-controller --timeout=20m
 
 k8s-images: images
 	@for t in $(IMAGES); do docker save job-radar-$$t:dev | sudo k3s ctr images import - >/dev/null || exit 1; echo "loaded job-radar-$$t:dev"; done
+
+# Encrypts these .env values with this cluster's public key. Only the encrypted file is written.
+SEALED_KEYS := UNSUBSCRIBE_SECRET SMTP_USERNAME SMTP_PASSWORD PAYSTACK_SECRET_KEY PAYSTACK_PLAN_MONTHLY PAYSTACK_PLAN_YEARLY JOOBLE_KEYS ADZUNA_APP_ID ADZUNA_APP_KEY
+SEALED_FILE := deploy/k8s/overlays/local/app-secrets.yaml
+
+k8s-seal:
+	@test -n "$$UNSUBSCRIBE_SECRET" || (echo "UNSUBSCRIBE_SECRET is not set in .env"; exit 1)
+	@for k in $(SEALED_KEYS); do printf '%s=%s\n' "$$k" "$$(printenv $$k)"; done \
+		| kubectl create secret generic app-secrets -n job-radar --from-env-file=/dev/stdin --dry-run=client -o yaml \
+		| .cache/k8s/kubeseal --controller-namespace kube-system --format yaml > $(SEALED_FILE).tmp \
+		&& test -s $(SEALED_FILE).tmp && mv $(SEALED_FILE).tmp $(SEALED_FILE) || { rm -f $(SEALED_FILE).tmp; exit 1; }
+	@echo "wrote $(SEALED_FILE) (encrypted, safe to commit)"
 
 k8s-local:
 	kubectl delete job migrate -n job-radar --ignore-not-found
 	kubectl apply -k deploy/k8s/overlays/local
 	kubectl wait -n job-radar --for=condition=Complete job/migrate --timeout=5m
+	kubectl rollout restart -n job-radar deployment/api deployment/matcher deployment/notifier
+	@for d in mail api matcher notifier; do kubectl rollout status -n job-radar deployment/$$d --timeout=5m || exit 1; done
+
+k8s-seed:
+	cat db/seed/companies.sql db/seed/discovered.sql | kubectl exec -i -n job-radar postgres-1 -c postgres -- psql -q -v ON_ERROR_STOP=1 -d jobradar -c 'set role jobradar' -f -
+
+k8s-open:
+	@echo "Site: http://localhost:8080   Emails: http://localhost:8025   (Ctrl+C to stop)"
+	@trap 'trap "" TERM; kill 0' INT TERM; \
+	kubectl port-forward -n job-radar svc/api 8080:80 >/dev/null & \
+	kubectl port-forward -n job-radar svc/mail 8025:8025 >/dev/null & wait
 
 reclassify:
 	go run ./cmd/scanner -reclassify

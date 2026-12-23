@@ -25,7 +25,19 @@ curl -s -o /dev/null -w '%{redirect_url}\n' https://update.k3s.io/v1-release/cha
 `base/` is the same everywhere; `overlays/` holds what differs per environment.
 
 ```bash
-make k8s-operators   # CloudNativePG: pinned version, checksum-verified
+make k8s-operators   # CloudNativePG and Sealed Secrets: pinned versions, checksum-verified
 make k8s-images      # build the images and load them into k3s
+make k8s-seal        # encrypt the secrets in .env into overlays/local/app-secrets.yaml
 make k8s-local       # job-radar on this machine's k3s
+make k8s-seed        # the companies to scan (first time only)
+make k8s-open        # site on localhost:8080, caught emails on localhost:8025
+```
+
+Only the cluster that sealed `app-secrets.yaml` can decrypt it. After changing a secret in
+`.env`, or on a new cluster: `make k8s-seal`, then `make k8s-local`.
+
+The scanner runs hourly. To run it now:
+
+```bash
+kubectl create job -n job-radar --from=cronjob/scanner scan-now
 ```
