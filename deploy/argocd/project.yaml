@@ -3,6 +3,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: job-radar
+  namespace: argocd
 spec:
   sourceRepos:
     - https://github.com/Abdirahman-Maalim/job-radar.git
@@ -21,6 +22,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: default
+  namespace: argocd
 spec:
   sourceRepos: []
   destinations: []
