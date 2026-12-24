@@ -235,8 +235,8 @@ k8s-gitops:
 	kubectl apply --server-side --force-conflicts -f deploy/argocd/application.yaml
 
 k8s-argocd-open:
-	@echo "ArgoCD: http://localhost:8090   user: admin   (Ctrl+C to stop)"
-	kubectl port-forward -n argocd svc/argocd-server 8090:80
+	@echo "ArgoCD: http://localhost:8088   user: admin   (Ctrl+C to stop)"
+	kubectl port-forward -n argocd svc/argocd-server 8088:80
 
 # Points the overlay at the newest images from main, or at COMMIT=<hash> (a rollback).
 k8s-release:

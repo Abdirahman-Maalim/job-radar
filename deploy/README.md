@@ -31,7 +31,7 @@ make k8s-seal          # encrypt the secrets in .env into overlays/local/app-sec
 make k8s-gitops        # ArgoCD deploys main, now and after every merge
 make k8s-seed          # the companies to scan (first time only)
 make k8s-open          # site on localhost:8080, caught emails on localhost:8025
-make k8s-argocd-open   # ArgoCD on localhost:8090
+make k8s-argocd-open   # ArgoCD on localhost:8088
 ```
 
 Only the cluster that sealed `app-secrets.yaml` can decrypt it. After changing a secret in
