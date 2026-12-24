@@ -1,4 +1,4 @@
-# The VM: images built here, Mailpit instead of real email, a smaller disk.
+# The VM: published images, Mailpit instead of real email, a smaller disk.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: job-radar
@@ -7,12 +7,13 @@ resources:
   - mail.yaml
   - network.yaml
   - app-secrets.yaml
+# Published by CI from one commit on main; changed by make k8s-release.
 images:
-  - { name: job-radar-api, newTag: dev }
-  - { name: job-radar-matcher, newTag: dev }
-  - { name: job-radar-notifier, newTag: dev }
-  - { name: job-radar-scanner, newTag: dev }
-  - { name: job-radar-migrate, newTag: dev }
+  - { name: job-radar-api, newName: ghcr.io/abdirahman-maalim/job-radar-api, digest: "sha256:a891fd3b5304c7d1642f2508b6abba252cd044116f5632e01d9fe1847fa8d0b0" }
+  - { name: job-radar-matcher, newName: ghcr.io/abdirahman-maalim/job-radar-matcher, digest: "sha256:35dcce518ee631e1cf5d9019687c13268a5bd0966bf55a93565f1b0f5ff7138b" }
+  - { name: job-radar-notifier, newName: ghcr.io/abdirahman-maalim/job-radar-notifier, digest: "sha256:e27a1204dd42995b467f2ed5b818f3e52ba50eb7a715d4f794905b9856209243" }
+  - { name: job-radar-scanner, newName: ghcr.io/abdirahman-maalim/job-radar-scanner, digest: "sha256:0995caada21c2aa50d83a66a6d3759a1fc30b0dc9196826a959796518dfd194a" }
+  - { name: job-radar-migrate, newName: ghcr.io/abdirahman-maalim/job-radar-migrate, digest: "sha256:90103baa5136822003a9c1c71d67d862f3c87d73162fbce672bc01567350fc5c" }
 configMapGenerator:
   - name: config
     behavior: merge

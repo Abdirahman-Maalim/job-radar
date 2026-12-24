@@ -3,6 +3,9 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: postgres
+  annotations:
+    # ArgoCD never deletes the database, even if this file disappears from git.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   instances: 1
   # Same version as compose.yaml. Digest from the CloudNativePG image catalog.

@@ -1,0 +1,31 @@
+# ArgoCD, from its own release (make k8s-argocd downloads and verifies it), without the
+# parts this cluster doesn't use. What it deploys: project.yaml and application.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - ../../.cache/k8s/argocd.yaml
+  - namespace.yaml
+patches:
+  # Single sign-on, notifications and generated Applications: not used.
+  - target: { kind: Deployment, name: argocd-dex-server|argocd-notifications-controller|argocd-applicationset-controller }
+    patch: |
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: unused }
+  # Plain HTTP inside the pod: it is reached through kubectl's encrypted connection now,
+  # and through Cloudflare Tunnel later.
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: argocd-cmd-params-cm }
+      data:
+        server.insecure: "true"
+  # No pod in the cluster may open ArgoCD's page. The tunnel gets its own rule in step 16.
+  - patch: |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: { name: argocd-server-network-policy }
+      spec:
+        ingress: []

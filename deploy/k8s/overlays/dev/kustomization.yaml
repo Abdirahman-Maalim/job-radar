@@ -1,0 +1,11 @@
+# The local overlay with images built on this machine, to try code before merging it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../local
+images:
+  - { name: ghcr.io/abdirahman-maalim/job-radar-api, newName: job-radar-api, newTag: dev }
+  - { name: ghcr.io/abdirahman-maalim/job-radar-matcher, newName: job-radar-matcher, newTag: dev }
+  - { name: ghcr.io/abdirahman-maalim/job-radar-notifier, newName: job-radar-notifier, newTag: dev }
+  - { name: ghcr.io/abdirahman-maalim/job-radar-scanner, newName: job-radar-scanner, newTag: dev }
+  - { name: ghcr.io/abdirahman-maalim/job-radar-migrate, newName: job-radar-migrate, newTag: dev }
