@@ -11,3 +11,4 @@ coverage*
 internal/web/assets/*
 !internal/web/assets/README.txt
 web/node_modules/
+images.sha256

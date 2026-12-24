@@ -102,6 +102,7 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
 - **GitHub Actions** CI: unit tests, database tests run as each production role, migration
   round trips, an end-to-end email test with Mailpit, `govulncheck`, `staticcheck`, `gosec`, `gitleaks`; plus CodeQL code scanning
 - **Docker:** one multi-stage Dockerfile builds a distroless, non-root image per program; Compose runs the full stack; CI scans every image with Trivy
+  and, on main, publishes each image to GitHub's registry with a signed record of its origin
 - **Ansible** installs k3s: pinned version, checksum-verified binary (see [deploy/README.md](deploy/README.md))
 - **Kubernetes** runs the programs, the CloudNativePG database and Sealed Secrets (`deploy/k8s`)
 - **Network policies** block everything by default; each program reaches only what it needs
