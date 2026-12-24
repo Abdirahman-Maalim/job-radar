@@ -51,3 +51,17 @@ make k8s-netcheck   # what each program can reach on the running cluster
 
 `base/network.yaml` blocks all traffic, then opens what each program needs. A program that
 needs a new connection needs a rule there first.
+
+## Images
+
+Every merge to `main` that passes CI publishes one image per program, for amd64 and arm64:
+`ghcr.io/abdirahman-maalim/job-radar-{api,scanner,matcher,notifier,migrate}`, tagged with the
+full commit hash. The run's summary page lists their digests. There is no `latest` tag:
+deployments name an exact digest.
+
+To check that an image was built by this repository's CI on `main`:
+
+```bash
+gh attestation verify oci://ghcr.io/abdirahman-maalim/job-radar-api:<commit> \
+  --repo Abdirahman-Maalim/job-radar --source-ref refs/heads/main
+```

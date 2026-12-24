@@ -10,7 +10,7 @@
 # node:26-slim: Node 26 LTS (supported to April 2029) on Debian without compilers.
 # Pinned by digest: the base image can't change without this line changing.
 
-FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend
+FROM --platform=$BUILDPLATFORM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend
 
 # /src/web mirrors the repo, so the build's ../internal/web/assets lands in
 # /src/internal/web/assets. Build tools run as "node" (uid 1000), not root.
@@ -44,7 +44,7 @@ RUN npm run --silent check && npm run --silent build
 #
 # golang:1.27.5: the same Go as `toolchain go1.27.5` in go.mod, the VM and CI.
 
-FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
 
 WORKDIR /src
 
@@ -72,13 +72,17 @@ COPY db/migrations ./db/migrations
 # source, so it replaces internal/web/assets (only README.txt in git).
 COPY --from=frontend /src/internal/web/assets ./internal/web/assets
 
+# TARGETOS/TARGETARCH: what the image is built for, filled in by BuildKit. Go compiles for
+# another processor by itself, so amd64 and arm64 images need no emulation.
+ARG TARGETOS TARGETARCH
+
 # -ldflags "-s -w": no debug symbols; smaller programs, same behaviour.
 # Cache mounts for modules and compiled packages stay on the build machine.
 # `|| exit 1`: one program failing fails the whole step.
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     for p in api scanner matcher notifier migrate; do \
-        go build -ldflags="-s -w" -o "/out/$p" "./cmd/$p" || exit 1; \
+        GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags="-s -w" -o "/out/$p" "./cmd/$p" || exit 1; \
     done
 
 # ─── Stage 3: runtime images, one per program ─────────────────────────────────────
