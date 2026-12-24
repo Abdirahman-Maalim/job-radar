@@ -18,8 +18,8 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 > **Status:** sign-up, scanning (12 careers systems plus the Jooble and Adzuna job boards),
 > matching, HTML email alerts, self-service settings, the website and Paystack billing all
 > work end to end. The stack runs in containers locally, and on k3s (installed by Ansible)
-> with CloudNativePG, Sealed Secrets and network policies. Next: ArgoCD, then Terraform and
-> Cloudflare for production on Oracle Cloud.
+> with CloudNativePG, Sealed Secrets, network policies and ArgoCD. Next: monitoring and
+> backups, then Terraform and Cloudflare for production on Oracle Cloud.
 
 ## How it works
 
@@ -106,7 +106,8 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
 - **Ansible** installs k3s: pinned version, checksum-verified binary (see [deploy/README.md](deploy/README.md))
 - **Kubernetes** runs the programs, the CloudNativePG database and Sealed Secrets (`deploy/k8s`)
 - **Network policies** block everything by default; each program reaches only what it needs
-- Planned: ArgoCD (GitOps), Terraform, Cloudflare Tunnel, Prometheus and Grafana on Oracle Cloud
+- **ArgoCD** keeps the cluster equal to `main`: migrations first, then the new programs; it never deletes the database
+- Planned: Terraform, Cloudflare Tunnel, Prometheus and Grafana on Oracle Cloud
 ## Security by design
 - **Least privilege in the database.** Each service connects as its own role, with column-level
   grants: the scanner can't read users, the matcher can't read emails, the notifier can't read

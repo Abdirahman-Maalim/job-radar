@@ -1,11 +1,18 @@
 # Creates or updates the tables, then sets what each database role may do.
-# Runs once per deployment; make k8s-local replaces it each time.
+# Runs again on every deployment. ArgoCD waits for a healthy database first (wave 0), and
+# starts the new programs (wave 2) only if this succeeds.
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   backoffLimit: 10
+  # A broken migration gives up, so ArgoCD can pick up the fix. The old programs keep running.
+  activeDeadlineSeconds: 600
   template:
     metadata:
       labels: { app: migrate }

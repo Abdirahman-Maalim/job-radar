@@ -25,16 +25,41 @@ curl -s -o /dev/null -w '%{redirect_url}\n' https://update.k3s.io/v1-release/cha
 `base/` is the same everywhere; `overlays/` holds what differs per environment.
 
 ```bash
-make k8s-operators   # CloudNativePG and Sealed Secrets: pinned versions, checksum-verified
-make k8s-images      # build the images and load them into k3s
-make k8s-seal        # encrypt the secrets in .env into overlays/local/app-secrets.yaml
-make k8s-local       # job-radar on this machine's k3s
-make k8s-seed        # the companies to scan (first time only)
-make k8s-open        # site on localhost:8080, caught emails on localhost:8025
+make k8s-operators     # CloudNativePG and Sealed Secrets: pinned versions, checksum-verified
+make k8s-argocd        # ArgoCD, the same way
+make k8s-seal          # encrypt the secrets in .env into overlays/local/app-secrets.yaml
+make k8s-gitops        # ArgoCD deploys main, now and after every merge
+make k8s-seed          # the companies to scan (first time only)
+make k8s-open          # site on localhost:8080, caught emails on localhost:8025
+make k8s-argocd-open   # ArgoCD on localhost:8090
 ```
 
 Only the cluster that sealed `app-secrets.yaml` can decrypt it. After changing a secret in
-`.env`, or on a new cluster: `make k8s-seal`, then `make k8s-local`.
+`.env`, or on a new cluster: `make k8s-seal`, then merge the changed file.
+
+### Releases
+
+ArgoCD keeps the cluster equal to `overlays/local` on `main`. A deployment goes in order:
+settings, secrets and database, then migrations, then the programs. If the migrations fail,
+the old programs keep running. Changes made by hand are put back. The database and its
+namespace are never deleted, even if their files disappear from git.
+
+```bash
+make k8s-release                  # use the images from the newest commit on main
+make k8s-release COMMIT=44e299a   # or an older commit: a rollback
+```
+
+Both only change the digests in `overlays/local/kustomization.yaml`. Merging that change is
+the deployment. A rollback doesn't undo migrations, so a migration must leave the previous
+version working: add first, remove in a later release.
+
+### Trying code before merging
+
+```bash
+make k8s-images    # build the images and load them into k3s
+make k8s-local     # pause ArgoCD and run them (overlays/dev)
+make k8s-gitops    # go back to main
+```
 
 The scanner runs hourly. To run it now:
 

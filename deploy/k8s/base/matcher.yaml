@@ -3,6 +3,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: matcher
+  annotations: { argocd.argoproj.io/sync-wave: "2" } # after the migrations
 spec:
   replicas: 1
   strategy: { type: Recreate }

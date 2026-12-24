@@ -1,0 +1,27 @@
+# The fence around job-radar: only this repository, only this namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: job-radar
+spec:
+  sourceRepos:
+    - https://github.com/Abdirahman-Maalim/job-radar.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: job-radar }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace, name: job-radar }
+  # Never from git: plain secrets (only sealed ones) and permissions inside the cluster.
+  namespaceResourceBlacklist:
+    - { group: "", kind: Secret }
+    - { group: rbac.authorization.k8s.io, kind: Role }
+    - { group: rbac.authorization.k8s.io, kind: RoleBinding }
+---
+# ArgoCD's built-in project allows everything. Emptied, so nothing can use it.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+spec:
+  sourceRepos: []
+  destinations: []
+  clusterResourceWhitelist: []

@@ -4,6 +4,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: job-radar
+  annotations:
+    # Deleting the namespace would delete the database with it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.37

@@ -3,6 +3,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: scanner
+  annotations: { argocd.argoproj.io/sync-wave: "2" } # after the migrations
 spec:
   schedule: "17 * * * *"
   concurrencyPolicy: Forbid

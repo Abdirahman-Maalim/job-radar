@@ -1,0 +1,24 @@
+# Keeps the cluster equal to deploy/k8s/overlays/local on main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: job-radar
+spec:
+  project: job-radar
+  source:
+    repoURL: https://github.com/Abdirahman-Maalim/job-radar.git
+    targetRevision: main
+    path: deploy/k8s/overlays/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: job-radar
+  syncPolicy:
+    automated:
+      prune: true # removed from git: removed here, except what is marked Prune=false
+      selfHeal: true # changed by hand: put back
+    syncOptions:
+      - PruneLast=true
+    retry:
+      limit: 3
+      refresh: true # a retry uses the newest commit
+      backoff: { duration: 30s, factor: 2, maxDuration: 5m }

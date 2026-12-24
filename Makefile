@@ -15,13 +15,15 @@ CNPG_SHA256  := 8c21ba315125dc9b32f7c7e91dd25afd417b13865d5d4b1fd924b3387a404520
 SEALED_VERSION  := 0.41.2
 SEALED_SHA256   := 5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
 KUBESEAL_SHA256 := 8a73c0b252f6c0e8752a7a749da51f55a6e99dc5603e3bd29ed3c00ff9e82db2
+ARGOCD_VERSION  := 3.6.7
+ARGOCD_SHA256   := d66136c93d0bb5af563e5dc784dfdf1276e13a2e2dbcd559454c84ebebcfbb04
 
-# Schemas for k8s-check: Kubernetes itself, then CloudNativePG and Sealed Secrets
+# Schemas for k8s-check: Kubernetes itself, then CloudNativePG, Sealed Secrets and ArgoCD
 K8S_VERSION  := 1.37.4
 K8S_SCHEMAS  := https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936
 CRD_SCHEMAS  := https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-seed k8s-open k8s-check k8s-netcheck tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -206,12 +208,40 @@ k8s-seal:
 		&& test -s $(SEALED_FILE).tmp && mv $(SEALED_FILE).tmp $(SEALED_FILE) || { rm -f $(SEALED_FILE).tmp; exit 1; }
 	@echo "wrote $(SEALED_FILE) (encrypted, safe to commit)"
 
+# ArgoCD deploys main by itself. This tries uncommitted code instead: it pauses ArgoCD and
+# runs the images from make k8s-images. make k8s-gitops goes back to main.
 k8s-local:
+	@if kubectl get application job-radar -n argocd >/dev/null 2>&1; then \
+		kubectl patch application job-radar -n argocd --type=merge -p '{"spec":{"syncPolicy":{"automated":null}}}' >/dev/null \
+		&& echo "ArgoCD paused: make k8s-gitops returns to main"; fi
 	kubectl delete job migrate -n job-radar --ignore-not-found
-	kubectl apply -k deploy/k8s/overlays/local
+	kubectl apply -k deploy/k8s/overlays/dev
 	kubectl wait -n job-radar --for=condition=Complete job/migrate --timeout=5m
 	kubectl rollout restart -n job-radar deployment/api deployment/matcher deployment/notifier
 	@for d in mail api matcher notifier; do kubectl rollout status -n job-radar deployment/$$d --timeout=5m || exit 1; done
+
+k8s-argocd:
+	@mkdir -p .cache/k8s
+	curl -fsSL -o .cache/k8s/argocd.yaml https://raw.githubusercontent.com/argoproj/argo-cd/v$(ARGOCD_VERSION)/manifests/install.yaml
+	echo "$(ARGOCD_SHA256)  .cache/k8s/argocd.yaml" | sha256sum -c -
+	kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/argocd | kubectl apply --server-side --force-conflicts -f -
+	kubectl wait --for=condition=Established crd/applications.argoproj.io crd/appprojects.argoproj.io --timeout=2m
+	kubectl apply --server-side --force-conflicts -f deploy/argocd/project.yaml
+	kubectl wait -n argocd --for=condition=Available deployment --all --timeout=20m
+	kubectl rollout status -n argocd statefulset/argocd-application-controller --timeout=10m
+
+# Hands job-radar to ArgoCD: from now on the cluster follows main.
+k8s-gitops:
+	kubectl apply --server-side --force-conflicts -f deploy/argocd/application.yaml
+
+k8s-argocd-open:
+	@echo "ArgoCD: http://localhost:8090   user: admin   (Ctrl+C to stop)"
+	kubectl port-forward -n argocd svc/argocd-server 8090:80
+
+# Points the overlay at the newest images from main, or at COMMIT=<hash> (a rollback).
+k8s-release:
+	git fetch -q origin main
+	deploy/release.sh $(COMMIT)
 
 k8s-seed:
 	cat db/seed/companies.sql db/seed/discovered.sql | kubectl exec -i -n job-radar postgres-1 -c postgres -- psql -q -v ON_ERROR_STOP=1 -d jobradar -c 'set role jobradar' -f -
@@ -226,10 +256,11 @@ k8s-open:
 k8s-check:
 	@mkdir -p .cache/k8s
 	kubectl kustomize deploy/k8s/overlays/local > .cache/k8s/rendered.yaml
+	kubectl kustomize deploy/k8s/overlays/dev > .cache/k8s/rendered-dev.yaml
 	go run github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION) -strict -summary -kubernetes-version $(K8S_VERSION) \
 		-schema-location '$(K8S_SCHEMAS)/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
 		-schema-location '$(CRD_SCHEMAS)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-		.cache/k8s/rendered.yaml
+		.cache/k8s/rendered.yaml .cache/k8s/rendered-dev.yaml deploy/argocd/project.yaml deploy/argocd/application.yaml
 
 # What each program can reach, tested on the running cluster.
 k8s-netcheck:
