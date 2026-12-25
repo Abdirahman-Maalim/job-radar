@@ -58,3 +58,60 @@ UPDATE companies SET active = false WHERE ats = 'workday' AND ats_slug = 'centif
 UPDATE jobs SET closed_at = now()
 WHERE closed_at IS NULL
   AND company_id IN (SELECT id FROM companies WHERE ats = 'workday' AND ats_slug = 'centific.wd1.Centific_Global');
+
+-- 2026-12-25: found from watchlist-more.txt, each name guess checked against its board.
+-- Left out: continental (tyres), diuna (a test board), united, liberty (other companies),
+-- turing and invisibletechnologies (no language jobs on these boards).
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Lilt', 'ashby', 'lilt-production') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Terra Translations', 'ashby', 'terra') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('ElevenLabs', 'ashby', 'elevenlabs') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Anyone AI', 'ashby', 'anyone-ai') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Baystate Interpreters', 'workable', 'baystate-interpreters') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Expansion International', 'workable', 'expansion-international') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Prisma International', 'workable', 'prisma-3') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Focus Interpreting', 'workable', 'focus-interpreting') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('DATAMARK', 'workable', 'datamark-inc') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Side', 'workable', 'sideinc') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Testronic', 'workable', 'testronic') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Keywords Studios', 'workable', 'keywords-intl1') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Shamil Translation', 'breezy', 'shamil-translation') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('CLFC Healthcare and Communications', 'breezy', 'clf-healthcare-and-communications') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Bond Communications', 'breezy', 'bond') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Center for Hearing and Deaf Services', 'breezy', 'center-for-hearing-and-deaf-services-inc') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Context Global', 'bamboohr', 'contextglobal') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('DOLATEL', 'personio', 'dolatel') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Altagram', 'personio', 'altagramgroup') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('SOSi', 'smartrecruiters', 'SOSi1') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('SOC Language Solutions', 'smartrecruiters', 'SOCLanguageSolutions') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Affordable Language Services', 'smartrecruiters', 'AffordableLanguageServices') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Lingo Chaps', 'smartrecruiters', 'LingoChapsTranslationServices') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Cloudberry', 'smartrecruiters', 'Cloudberry') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Millennium Translations', 'smartrecruiters', 'MILLENNIUMTRANSLATIONSLTD') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Meridial', 'greenhouse', 'agency') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Powerling', 'workable', 'powerling') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Avantpage', 'bamboohr', 'avantpage') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Eriksen Translations', 'bamboohr', 'eriksen') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Cadence Translate', 'bamboohr', 'cadencetranslate') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('CETRA Language Solutions', 'smartrecruiters', 'cetralanguagesolutions') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Interprefy', 'bamboohr', 'interprefy') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('AA Global Language Services', 'teamtailor', 'aaglobal') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Sign Solutions', 'smartrecruiters', 'signsolutions') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Questel', 'bamboohr', 'questel') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Lokalise', 'greenhouse', 'lokalise') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Rev', 'ashby', 'rev') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('3Play Media', 'greenhouse', '3playmedia') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Daily Transcription', 'smartrecruiters', 'dailytranscription') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Speechmatics', 'ashby', 'speechmatics') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Deluxe', 'workday', 'bydeluxe.wd5.Deluxe_External') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Toloka', 'greenhouse', 'toloka') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Scale AI', 'greenhouse', 'scaleai') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Prolific', 'greenhouse', 'prolific') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('SuperAnnotate', 'lever', 'superannotate') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('LXT', 'bamboohr', 'lxt') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Innodata', 'lever', 'innodata') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Sama', 'greenhouse', 'samainc') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Labelbox', 'greenhouse', 'labelbox') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Cohere', 'ashby', 'cohere') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Duolingo', 'breezy', 'duolingo') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Babbel', 'ashby', 'babbel') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Preply', 'ashby', 'preply') ON CONFLICT (ats, ats_slug) DO NOTHING;

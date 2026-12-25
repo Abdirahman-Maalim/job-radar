@@ -1,0 +1,212 @@
+# More companies to look for: make discover LIST=db/seed/watchlist-more.txt
+# "Company name | website", or "Company name | link to its job board" where it is known.
+
+# --- Job boards found through a web search, 2026-12-25
+LILT | https://jobs.ashbyhq.com/lilt-production
+Terra Translations | https://jobs.ashbyhq.com/terra
+ElevenLabs | https://jobs.ashbyhq.com/elevenlabs
+Anyone AI | https://jobs.ashbyhq.com/anyone-ai
+Baystate Interpreters | https://apply.workable.com/baystate-interpreters
+Expansion International | https://apply.workable.com/expansion-international
+Hanna Interpreting | https://apply.workable.com/hanna-interpreting-services-llc
+Voyce Global | https://apply.workable.com/voyce-global
+Prisma International | https://apply.workable.com/prisma-3
+Focus Interpreting | https://apply.workable.com/focus-interpreting
+DATAMARK | https://apply.workable.com/datamark-inc
+Volga Partners | https://apply.workable.com/volga-partners
+Side | https://apply.workable.com/sideinc
+Testronic | https://apply.workable.com/testronic
+Keywords Studios | https://apply.workable.com/keywords-intl1
+TransPerfect | https://transperfect.recruitee.com
+Shamil Translation | https://shamil-translation.breezy.hr
+CLFC Healthcare and Communications | https://clf-healthcare-and-communications.breezy.hr
+CQ fluency | https://cq-fluency.breezy.hr
+Bond Communications | https://bond.breezy.hr
+Oneliner Translations | https://oneliner.breezy.hr
+Center for Hearing and Deaf Services | https://center-for-hearing-and-deaf-services-inc.breezy.hr
+Context Global | https://contextglobal.bamboohr.com
+Straker | https://strakertranslations.bamboohr.com
+DOLATEL | https://dolatel.jobs.personio.de
+GTU Translation Agency | https://gtu.jobs.personio.com
+Altagram | https://altagramgroup.jobs.personio.com
+SOSi | https://jobs.smartrecruiters.com/SOSi1
+SOC Language Solutions | https://jobs.smartrecruiters.com/SOCLanguageSolutions
+Affordable Language Services | https://jobs.smartrecruiters.com/AffordableLanguageServices
+Lingo Chaps | https://jobs.smartrecruiters.com/LingoChapsTranslationServices
+Cloudberry | https://jobs.smartrecruiters.com/Cloudberry
+Millennium Translations | https://jobs.smartrecruiters.com/MILLENNIUMTRANSLATIONSLTD
+Meridial | https://job-boards.greenhouse.io/agency
+xAI | https://job-boards.greenhouse.io/xai
+
+# --- Large language companies (CSA Research top 100, 2026) not in watchlist.txt
+Powerling | powerling.com
+TRSB | trsb.com
+Crimson Interactive | crimsoni.com
+The Translation People | thetranslationpeople.com
+Ofilingua | ofilingua.com
+The Language Group | thelanguagegroup.com
+Avantpage | avantpage.com
+mt-g medical translation | mt-g.com
+Kaleidoscope | kaleidoscope.at
+Global Lingo | global-lingo.com
+Eriksen Translations | eriksen.com
+itl Institut für technische Literatur | itl.eu
+DEMAN Übersetzungen | deman.de
+Linguitronics | linguitronics.com
+Sandberg Translation Partners | stptrans.com
+Linguaserve | linguaserve.com
+Logrus Global | logrusglobal.com
+Continental Interpreting Services
+Allcorrect | allcorrectgames.com
+Leinhäuser Language Services | leinhaeuser.com
+Stoquart | stoquart.com
+Cadence Translate | cadencetranslate.com
+Wolfestone | wolfestone.co.uk
+American Sign Language Communication
+CETRA Language Solutions | cetra.com
+1-Stop Translation | 1stoptr.com
+Aglatech14 | aglatech14.it
+ATLS Global | atlsglobal.com
+Clearly Local | clearlylocal.com
+Synergium | synergium.eu
+TalkingChina Language Services | talkingchina.com
+Lidex | lidex.pl
+iDISC Information Technologies | idisc.com
+Swiss Solutions | swiss-solutions.ro
+espell | espell.com
+Way2Global | way2global.com
+Barbier International | barbierinternational.com
+RoundTable Studio | roundtablestudio.com
+diuna group | diuna.biz
+
+# --- Interpreting, spoken and signed
+United Language Group | unitedlanguagegroup.com
+Interpreters and Translators Inc | ititranslates.com
+Vocalink Global | vocalinkglobal.com
+Liberty Language Services | libertylanguageservices.com
+Language Link | language.link
+CTS LanguageLink | ctslanguagelink.com
+Telelanguage | telelanguage.com
+Dialog One | dialog-one.com
+Language World Services | languageworldservices.com
+Purple Communications | purplecommunications.com
+ZP Better Together
+Convo Communications | convorelay.com
+Deaf Services Unlimited | deafservicesunlimited.com
+Partners Interpreting | partnersinterpreting.com
+Interpretek | interpretek.com
+Birnbaum Interpreting Services | bisworld.com
+SignGlasses | signglasses.com
+Linguabee | linguabee.com
+KUDO | kudo.ai
+Interprefy | interprefy.com
+Wordly | wordly.ai
+Interactio | interactio.io
+Mission Essential | missionessential.com
+Valiant Integrated Services | onevaliant.com
+AA Global Language Services | aaglobal.co.uk
+Sign Solutions | signsolutions.uk.com
+SignVideo | signvideo.co.uk
+Hero Tolk | herotolk.no
+Salita | salita.no
+Youpret | youpret.com
+Järva Tolk | jarvatolk.se
+Livewords | livewords.com
+SAVD Videodolmetschen | savd.at
+LingaTel | lingatel.de
+
+# --- Translation and localization
+Summa Linguae | summalinguae.com
+Vistatec | vistatec.com
+Andovar | andovar.com
+EQHO | eqho.com
+Milengo | milengo.com
+Locaria | locaria.com
+Freedman International | freedmaninternational.com
+Mother Tongue | mothertongue.com
+Trusted Translations | trustedtranslations.com
+Cactus Communications | cactusglobal.com
+Questel | questel.com
+Ubiqus | ubiqus.com
+Creative Words | creative-words.com
+Lengoo | lengoo.com
+Lingua-World | lingua-world.de
+Apostroph Group | apostrophgroup.ch
+Diction | diction.dk
+Comtec Translations | comtectranslations.com
+Global Voices | globalvoices.com
+Language Connect | languageconnect.net
+Language Insight | languageinsight.com
+K International | k-international.com
+Today Translations | todaytranslations.com
+Lingo24 | lingo24.com
+Concorde Group | concorde.nl
+Yamagata Europe | yamagata-europe.com
+Tomedes | tomedes.com
+Stepes | stepes.com
+RushTranslate | rushtranslate.com
+Interpro | interproinc.com
+Braahmam | braahmam.net
+Crystal Hues | crystalhues.com
+Smartcat | smartcat.com
+Crowdin | crowdin.com
+Lokalise | lokalise.com
+Transifex | transifex.com
+memoQ | memoq.com
+Unbabel | unbabel.com
+Language I/O | languageio.com
+Bureau Works | bureauworks.com
+
+# --- Subtitles, dubbing, transcription, games
+Rev | rev.com
+3Play Media | 3playmedia.com
+GoTranscript | gotranscript.com
+TranscribeMe | transcribeme.com
+Daily Transcription | dailytranscription.com
+VITAC | vitac.com
+VIQ Solutions | viqsolutions.com
+Happy Scribe | happyscribe.com
+Amara | amara.org
+Speechmatics | speechmatics.com
+Trint | trint.com
+Deluxe | bydeluxe.com
+Deepdub | deepdub.ai
+Red Bee Media | redbeemedia.com
+Vubiquity | vubiquity.com
+QLOC | q-loc.com
+Localsoft | localsoftgames.com
+Inlingo | inlingogames.com
+Alconost | alconost.com
+GlobaLoc | globaloc.de
+
+# --- AI training and speech data in many languages
+Toloka | toloka.ai
+Scale AI | scale.com
+Outlier | outlier.ai
+Invisible Technologies | invisibletech.ai
+Turing | turing.com
+micro1 | micro1.ai
+Prolific | prolific.com
+SuperAnnotate | superannotate.com
+Defined.ai | defined.ai
+LXT | lxt.ai
+Shaip | shaip.com
+Innodata | innodata.com
+iMerit | imerit.net
+Sama | sama.com
+clickworker | clickworker.com
+Labelbox | labelbox.com
+Productive Playhouse | productiveplayhouse.com
+Nexdata | nexdata.ai
+FutureBeeAI | futurebeeai.com
+Pareto AI | pareto.ai
+Cohere | cohere.com
+
+# --- Language learning, which hires translators and language experts
+Duolingo | duolingo.com
+Babbel | babbel.com
+Preply | preply.com
+
+# --- Humanitarian
+Respond Crisis Translation | respondcrisistranslation.org
+Tarjimly | tarjimly.org
