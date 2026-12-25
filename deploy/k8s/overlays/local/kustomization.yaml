@@ -9,11 +9,11 @@ resources:
   - app-secrets.yaml
 # Published by CI from one commit on main; changed by make k8s-release.
 images:
-  - { name: job-radar-api, newName: ghcr.io/abdirahman-maalim/job-radar-api, digest: "sha256:12ef49861b84fe61253f652079ca30f496de8acba5244c55edcf8a3d95bc21b1" }
-  - { name: job-radar-matcher, newName: ghcr.io/abdirahman-maalim/job-radar-matcher, digest: "sha256:64df18cc903825bb1267db3dbc4747e56b81dfd58d06fc49c12eb9716db68e62" }
-  - { name: job-radar-notifier, newName: ghcr.io/abdirahman-maalim/job-radar-notifier, digest: "sha256:65a469089b977011b45a2547ef6186293ba7084088c0366012142cd1c5c36538" }
-  - { name: job-radar-scanner, newName: ghcr.io/abdirahman-maalim/job-radar-scanner, digest: "sha256:64529de0d5da84d5585787e55a9fc1f74eb1118632beb7fc4ccdc18727207664" }
-  - { name: job-radar-migrate, newName: ghcr.io/abdirahman-maalim/job-radar-migrate, digest: "sha256:0a74f0c0f41a114254a476659f355dcb7742e772988277361fabc93016aa9c24" }
+  - { name: job-radar-api, newName: ghcr.io/abdirahman-maalim/job-radar-api, digest: "sha256:10a44c4c53b510b58692b91767b7c31a5aee75102dfa6f6ecb62828fdecacf76" }
+  - { name: job-radar-matcher, newName: ghcr.io/abdirahman-maalim/job-radar-matcher, digest: "sha256:1b34fdd9e9ba4fe569b687b30c544f11ae8ebd22c4ec6c06b701feb6650dc500" }
+  - { name: job-radar-notifier, newName: ghcr.io/abdirahman-maalim/job-radar-notifier, digest: "sha256:89e944fed89a32266015c6549458d3c24917394171aeed2954480a3a059a0a9c" }
+  - { name: job-radar-scanner, newName: ghcr.io/abdirahman-maalim/job-radar-scanner, digest: "sha256:d73319ad69e3f4d0a057ff19eb1f732cd1e500268e927bef1b52a6ff256fc211" }
+  - { name: job-radar-migrate, newName: ghcr.io/abdirahman-maalim/job-radar-migrate, digest: "sha256:df08957c7c692dfedcbb28147d5a9484ac6ac53bcfa6ab2b7168d051c0b7cefa" }
 configMapGenerator:
   - name: config
     behavior: merge
