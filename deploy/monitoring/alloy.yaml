@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alloy
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: alloy }
+  template:
+    metadata:
+      labels: { app: alloy }
+    spec:
+      serviceAccountName: alloy
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        fsGroup: 473
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/data
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --disable-reporting
+          ports:
+            - { name: http, containerPort: 12345 }
+          envFrom:
+            - configMapRef: { name: grafana-cloud }
+          env:
+            - name: TOKEN
+              valueFrom:
+                secretKeyRef: { name: grafana-cloud, key: TOKEN }
+            - name: GOMEMLIMIT
+              value: 400MiB
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/alloy, readOnly: true }
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: config
+          configMap: { name: alloy }
+        # Data waiting to be sent, and how far each log has been read.
+        - name: data
+          emptyDir: { sizeLimit: 1Gi }

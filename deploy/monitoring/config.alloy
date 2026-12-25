@@ -1,0 +1,197 @@
+// What leaves the cluster for Grafana Cloud. The free plan allows 10,000 metric series and
+// 50 GB of logs a month, so only what an alert or a dashboard uses is sent.
+
+// ---- Metrics ----
+
+prometheus.remote_write "cloud" {
+  external_labels = {cluster = sys.env("CLUSTER")}
+
+  endpoint {
+    url = sys.env("METRICS_URL")
+
+    basic_auth {
+      username = sys.env("METRICS_USER")
+      password = sys.env("TOKEN")
+    }
+  }
+}
+
+// Only the metrics named here pass. A new one has to be added on purpose.
+prometheus.relabel "chosen" {
+  forward_to = [prometheus.remote_write.cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "up|machine_memory_bytes|container_(memory_working_set_bytes|cpu_usage_seconds_total|fs_(usage|limit)_bytes)|argocd_app_info|cnpg_(collector_(up|last_(available|failed)_backup_timestamp|pg_wal_archive_status)|pg_database_size_bytes|backends_total)"
+    action        = "keep"
+  }
+
+  // Disk: the server's real disks, not each container and not memory-backed ones.
+  rule {
+    source_labels = ["__name__", "id", "device"]
+    regex         = "container_fs_.+;(/.+;.*|/;(/dev/(shm|loop).*|[^/].*|/[^d].*))"
+    action        = "drop"
+  }
+
+  // Memory and processor: the whole server ("/") and named containers. The rest are
+  // sums of the same numbers.
+  rule {
+    source_labels = ["__name__", "id", "container"]
+    regex         = "container_(memory|cpu)_.+;/.+;(POD)?"
+    action        = "drop"
+  }
+
+  rule {
+    regex  = "id|image|boot_id|machine_id|system_uuid|cpu"
+    action = "labeldrop"
+  }
+
+  // Containers carry a second, random name, and the database calls itself a "cluster".
+  // Emptied, because "cluster" says which server the data comes from.
+  rule {
+    source_labels = ["__name__"]
+    regex         = "container_.+"
+    target_label  = "name"
+    replacement   = ""
+  }
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "cnpg_.+"
+    target_label  = "cluster"
+    replacement   = ""
+  }
+}
+
+discovery.kubernetes "nodes" {
+  role = "node"
+}
+
+prometheus.scrape "kubelet" {
+  targets           = discovery.kubernetes.nodes.targets
+  forward_to        = [prometheus.relabel.chosen.receiver]
+  job_name          = "kubelet"
+  metrics_path      = "/metrics/cadvisor"
+  scheme            = "https"
+  scrape_interval   = "60s"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+  tls_config {
+    ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  }
+}
+
+discovery.relabel "postgres" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_cnpg_io_podRole", "__meta_kubernetes_pod_container_port_number"]
+    regex         = "job-radar;instance;9187"
+    action        = "keep"
+  }
+}
+
+prometheus.scrape "postgres" {
+  targets         = discovery.relabel.postgres.output
+  forward_to      = [prometheus.relabel.chosen.receiver]
+  job_name        = "postgres"
+  scrape_interval = "60s"
+}
+
+prometheus.scrape "argocd" {
+  targets         = [{__address__ = "argocd-metrics.argocd.svc:8082"}]
+  forward_to      = [prometheus.relabel.chosen.receiver]
+  job_name        = "argocd"
+  scrape_interval = "60s"
+}
+
+// ---- Logs ----
+
+loki.write "cloud" {
+  external_labels = {cluster = sys.env("CLUSTER")}
+
+  endpoint {
+    url = sys.env("LOGS_URL")
+
+    basic_auth {
+      username = sys.env("LOGS_USER")
+      password = sys.env("TOKEN")
+    }
+  }
+}
+
+discovery.kubernetes "pods" {
+  role = "pod"
+}
+
+discovery.relabel "logs" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+}
+
+loki.source.kubernetes "pods" {
+  targets    = discovery.relabel.logs.output
+  forward_to = [loki.process.pods.receiver]
+}
+
+loki.process "pods" {
+  forward_to = [loki.write.cloud.receiver]
+
+  // Outside job-radar: warnings and errors only.
+  stage.match {
+    selector = "{namespace!=\"job-radar\"} !~ `(?i)(level\"?[=:]\"?(warn|error|fatal|panic)|^[EF][0-9]{4} |panic:)`"
+    action   = "drop"
+  }
+
+  // Kubernetes asks for these every few seconds.
+  stage.match {
+    selector = "{namespace=\"job-radar\", container=\"api\"} |~ `\"path\":\"/(healthz|readyz)\",\"status\":200`"
+    action   = "drop"
+  }
+
+  stage.json {
+    expressions = {level = ""}
+  }
+
+  stage.template {
+    source   = "level"
+    template = "{{ ToLower .Value }}"
+  }
+
+  stage.labels {
+    values = {level = ""}
+  }
+
+  stage.label_drop {
+    values = ["instance", "job"]
+  }
+}
+
+// Kubernetes' own warnings: images that can't be pulled, crashes, failed jobs.
+loki.source.kubernetes_events "warnings" {
+  log_format = "json"
+  job_name   = "events"
+  forward_to = [loki.process.events.receiver]
+}
+
+loki.process "events" {
+  forward_to = [loki.write.cloud.receiver]
+
+  stage.match {
+    selector = "{job=\"events\"} !~ `\"type\":\"Warning\"`"
+    action   = "drop"
+  }
+
+  stage.label_drop {
+    values = ["instance"]
+  }
+}

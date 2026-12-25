@@ -90,3 +90,22 @@ To check that an image was built by this repository's CI on `main`:
 gh attestation verify oci://ghcr.io/abdirahman-maalim/job-radar-api:<commit> \
   --repo Abdirahman-Maalim/job-radar --source-ref refs/heads/main
 ```
+
+## Monitoring (`deploy/monitoring`)
+
+A collector (Grafana Alloy) in its own namespace sends to Grafana Cloud:
+
+- **Metrics:** disk, memory and processor use, the database's state, and ArgoCD's view of job-radar
+- **Logs:** everything from job-radar except health checks; from the rest, warnings and errors only
+- **Events:** Kubernetes' own warnings, such as an image that can't be pulled
+
+It can read pods, logs, events and measurements, but no secrets, and it can't change anything.
+Its key may only send data. `config.alloy` names every metric that may leave the cluster, to
+stay inside the free plan (10,000 series, 50 GB of logs).
+
+```bash
+make k8s-seal-monitoring   # encrypt GRAFANA_CLOUD_TOKEN from .env into token.yaml
+make k8s-monitoring        # install it, and again after a change here
+```
+
+ArgoCD doesn't manage it, because it needs read access to the whole cluster.

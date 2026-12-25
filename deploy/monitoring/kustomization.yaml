@@ -1,0 +1,22 @@
+# The collector (Grafana Alloy): sends metrics, logs and Kubernetes warnings to Grafana Cloud.
+# Installed by make k8s-monitoring, not by ArgoCD: it needs rights across the whole cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - alloy.yaml
+  - network.yaml
+  - token.yaml
+configMapGenerator:
+  - name: alloy
+    files: [config.alloy]
+  # Addresses and account numbers, not secrets. CLUSTER tells this machine's data apart.
+  - name: grafana-cloud
+    literals:
+      - CLUSTER=local
+      - METRICS_URL=https://prometheus-prod-68-prod-eu-west-6.grafana.net/api/prom/push
+      - METRICS_USER=3879461
+      - LOGS_URL=https://logs-prod-043.grafana.net/loki/api/v1/push
+      - LOGS_USER=1935398

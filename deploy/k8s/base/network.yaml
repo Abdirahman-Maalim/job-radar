@@ -43,7 +43,7 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
 ---
-# The database: reached by those programs and by its operator. It reports its state to the
+# The database: reached by those programs, its operator and monitoring. It reports its state to the
 # Kubernetes API, which runs on the node's private address, port 6443.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -68,6 +68,14 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
         - { protocol: TCP, port: 8000 }
+    # Its measurements, for monitoring.
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app: alloy }
+      ports:
+        - { protocol: TCP, port: 9187 }
   egress:
     - to:
         - ipBlock: { cidr: 10.0.0.0/8 }

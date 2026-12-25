@@ -23,7 +23,7 @@ K8S_VERSION  := 1.37.4
 K8S_SCHEMAS  := https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936
 CRD_SCHEMAS  := https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -246,6 +246,20 @@ k8s-release:
 k8s-seed:
 	cat db/seed/companies.sql db/seed/discovered.sql | kubectl exec -i -n job-radar postgres-1 -c postgres -- psql -q -v ON_ERROR_STOP=1 -d jobradar -c 'set role jobradar' -f -
 
+# The collector's key for Grafana Cloud (GRAFANA_CLOUD_TOKEN in .env), encrypted like k8s-seal.
+k8s-seal-monitoring:
+	@test -n "$$GRAFANA_CLOUD_TOKEN" || (echo "GRAFANA_CLOUD_TOKEN is not set in .env"; exit 1)
+	@printf 'TOKEN=%s\n' "$$GRAFANA_CLOUD_TOKEN" \
+		| kubectl create secret generic grafana-cloud -n monitoring --from-env-file=/dev/stdin --dry-run=client -o yaml \
+		| .cache/k8s/kubeseal --controller-namespace kube-system --format yaml > deploy/monitoring/token.yaml.tmp \
+		&& test -s deploy/monitoring/token.yaml.tmp && mv deploy/monitoring/token.yaml.tmp deploy/monitoring/token.yaml \
+		|| { rm -f deploy/monitoring/token.yaml.tmp; exit 1; }
+	@echo "wrote deploy/monitoring/token.yaml (encrypted, safe to commit)"
+
+k8s-monitoring:
+	kubectl apply -k deploy/monitoring
+	kubectl rollout status -n monitoring deployment/alloy --timeout=10m
+
 k8s-open:
 	@echo "Site: http://localhost:8080   Emails: http://localhost:8025   (Ctrl+C to stop)"
 	@trap 'trap "" TERM; kill 0' INT TERM; \
@@ -257,10 +271,17 @@ k8s-check:
 	@mkdir -p .cache/k8s
 	kubectl kustomize deploy/k8s/overlays/local > .cache/k8s/rendered.yaml
 	kubectl kustomize deploy/k8s/overlays/dev > .cache/k8s/rendered-dev.yaml
-	go run github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION) -strict -summary -kubernetes-version $(K8S_VERSION) \
-		-schema-location '$(K8S_SCHEMAS)/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
-		-schema-location '$(CRD_SCHEMAS)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-		.cache/k8s/rendered.yaml .cache/k8s/rendered-dev.yaml deploy/argocd/project.yaml deploy/argocd/application.yaml
+	kubectl kustomize deploy/monitoring > .cache/k8s/rendered-monitoring.yaml
+	@mkdir -p .cache/k8s/schemas; for i in 1 2 3; do \
+		go run github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION) -strict -summary -kubernetes-version $(K8S_VERSION) \
+			-cache .cache/k8s/schemas \
+			-schema-location '$(K8S_SCHEMAS)/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
+			-schema-location '$(CRD_SCHEMAS)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+			.cache/k8s/rendered.yaml .cache/k8s/rendered-dev.yaml .cache/k8s/rendered-monitoring.yaml \
+			deploy/argocd/project.yaml deploy/argocd/application.yaml > .cache/k8s/check.txt 2>&1; code=$$?; \
+		grep -q "failed downloading" .cache/k8s/check.txt || break; \
+		echo "A schema could not be downloaded; trying again."; sleep 15; \
+	done; cat .cache/k8s/check.txt; exit $$code
 
 # What each program can reach, tested on the running cluster.
 k8s-netcheck:

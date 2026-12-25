@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: grafana-cloud
+  namespace: monitoring
+spec:
+  encryptedData:
+    TOKEN: AgCGpY6bMutmwsJtNBTLlBJZj4HbEWRgB96J5mJDCjjfmqQr+yaH5C6LuHkNVi/lfZQQx8jlfzpmnTXsGAqmta1Jw5T1qcENsrzRMHdhYo7CaNhNzAPZG2iLE116cE8Frjav99b9XuyZJDJJlQJ6wZSWB1+u+lAbX+QOPEAUXrIpxIfROoju1/Ce8pRR2Bmmvhnq2/DhG+b0W3OT4ouksEb521Tdhm+8jxAFYGHkYe0Vbe/ya6U1Oj7WBHOZUF3JviIiokPAasB3p44/mYP0+iaa7nKDa/D1YnygrWCvVcf/DZANb3eken9/ZFpKgtKD0bsikzjT7VS/6dVDgAe8fAhhRS479HiCDACTZR5FwO7FLU7zfZLKuXao6NqK4d/ntnR9ycwKl/O9DOVApTr7w+1kELc6wX+wE7B3WbpORU4oZEkW3aGX4aJHQUh3BO5SKjT/K4YE98Q2tu6I6xe8WPsc3E37Q4ZjBVcGzwgK/nJC5qNTlY8pAr4aaZ/HUHeXoY5FadzswzUFEBfqSb5F7h3KWWkmddCGREsVffGNcBrjRjjFdX4p74cUart2B6wz6I1yHqztwvSJLq0FKciiAvOTOMYUSbo3C3+6rhRO0B3A5GOl2Np+X5P+MwUpGeo1go5R5NYiATub3Kbiow2HBVI+9PBqxdZcYfYD7yfmmlb3mS6CtycMV2JmzOoLi51CejWum5vmnfvET5f7lOTrSetMsbGOaX2fKj4kr4+7AhtYcglMU3P5dL9g2W2xFnxnPWoQyYAtIwNgQGj9qDJQi1hYZbGbP3m85JSdCuwqjHrlDXgYISJHqnGC5Lb3aVKlHaCvX9VEJya/ZGTcc7glzZrJesErYwFzDgCKw23CAoMANxGx+m4eB1/aAjv6+S5MuLSyuAUz9bQNpAhNwQZ1Bb0LsAr2ZADkWpjbd53+
+  template:
+    metadata:
+      name: grafana-cloud
+      namespace: monitoring

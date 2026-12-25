@@ -7,5 +7,5 @@ useDefault = true
 description = "Sealed Secrets ciphertext"
 condition = "AND"
 regexTarget = "line"
-paths = ['''^deploy/k8s/overlays/[a-z]+/app-secrets\.yaml$''']
+paths = ['''^deploy/(k8s/overlays/[a-z]+/app-secrets|monitoring/token)\.yaml$''']
 regexes = ['''^\s+[A-Z_]+: Ag[A-Za-z0-9+/]{600,}={0,2}\s*$''']
