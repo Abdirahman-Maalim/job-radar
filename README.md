@@ -18,8 +18,8 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 > **Status:** sign-up, scanning (12 careers systems plus the Jooble and Adzuna job boards),
 > matching, HTML email alerts, self-service settings, the website and Paystack billing all
 > work end to end. The stack runs in containers locally, and on k3s (installed by Ansible)
-> with CloudNativePG, Sealed Secrets, network policies and ArgoCD. Next: monitoring and
-> backups, then Terraform and Cloudflare for production on Oracle Cloud.
+> with CloudNativePG, Sealed Secrets, network policies and ArgoCD, watched from Grafana Cloud.
+> Next: alerts and backups, then Terraform and Cloudflare for production on Oracle Cloud.
 
 ## How it works
 
