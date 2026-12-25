@@ -65,7 +65,7 @@ type ReminderData struct {
 	Site      Site
 	Until     string // "14 December 2026"
 	FreePairs int
-	MPesa     bool   // they live in Kenya, so M-Pesa is an option
+	MPesa     bool   // they live in Kenya, so they pay with M-Pesa
 	Link      string // settings page, where they renew
 	Footer    Footer
 }

@@ -42,7 +42,7 @@ func (h *Handler) now() time.Time {
 	return time.Now()
 }
 
-// MobileMoneyCountries are the countries whose people may pay with mobile money.
+// MobileMoneyCountries pay with mobile money, in shillings; everyone else pays by card, in dollars.
 var MobileMoneyCountries = []string{"KE"}
 
 var (
@@ -75,8 +75,7 @@ func (h *Handler) Checkout(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	price, okInterval := h.Config.PricesKES[req.Interval]
-	if !okInterval || (req.Method != "card" && req.Method != "mobile_money") {
+	if (req.Interval != "month" && req.Interval != "year") || (req.Method != "card" && req.Method != "mobile_money") {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
 			"error": `interval must be "month" or "year" and method "card" or "mobile_money"`})
 		return
@@ -103,10 +102,13 @@ func (h *Handler) Checkout(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "the paid plan isn't available in your country yet"})
 		return
 	}
-	// Paystack's mobile money for a Kenyan account is M-Pesa (and other Kenyan wallets);
-	// the site offers it only to people in Kenya, and this enforces that.
-	if req.Method == "mobile_money" && !slices.Contains(MobileMoneyCountries, country) {
+	// The site offers one way to pay per country, and this enforces it.
+	switch mobile := slices.Contains(MobileMoneyCountries, country); {
+	case req.Method == "mobile_money" && !mobile:
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "M-Pesa is available in Kenya only; please pay by card"})
+		return
+	case req.Method == "card" && mobile:
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "in Kenya, please pay with M-Pesa"})
 		return
 	}
 	// A card subscription renews by itself; paying again would charge twice.
@@ -117,7 +119,7 @@ func (h *Handler) Checkout(w http.ResponseWriter, r *http.Request) {
 	meta, _ := json.Marshal(Metadata{UserID: id, Interval: req.Interval, Method: req.Method})
 	in := InitRequest{
 		Email:       email,
-		Amount:      strconv.FormatInt(price*100, 10),
+		Amount:      strconv.FormatInt(h.Config.PricesKES[req.Interval]*100, 10),
 		Currency:    "KES",
 		Reference:   newReference(),
 		CallbackURL: h.BaseURL + "/billing/done",
@@ -125,7 +127,13 @@ func (h *Handler) Checkout(w http.ResponseWriter, r *http.Request) {
 		Metadata:    string(meta),
 	}
 	if req.Method == "card" {
-		in.Plan = h.Config.Plans[req.Interval]
+		cents := h.Config.PricesUSD[req.Interval] * 100
+		in.Amount, in.Currency, in.Plan = strconv.FormatInt(cents, 10), "USD", h.Config.Plans[req.Interval]
+		if err := h.Paystack.CheckPlan(ctx, in.Plan, in.Currency, cents); err != nil {
+			h.Logger.Error("checkout: paystack failed", "user_id", id, "err", err)
+			httpx.WriteJSON(w, http.StatusBadGateway, map[string]string{"error": "payment provider unavailable, please try again"})
+			return
+		}
 	}
 	link, err := h.Paystack.Initialize(ctx, in)
 	if err != nil {

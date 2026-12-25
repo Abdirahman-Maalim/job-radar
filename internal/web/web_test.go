@@ -81,7 +81,7 @@ func TestPagesRender(t *testing.T) {
 }
 
 func TestSignupAndSettingsOfferTheSameChoices(t *testing.T) {
-	mux := serve(t, Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900})
+	mux := serve(t, Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900, PriceMonthUSD: 5, PriceYearUSD: 53})
 	home, manage := get(mux, "/").Body.String(), get(mux, "/manage").Body.String()
 	for _, want := range []string{`data-chips="service_types"`, `id="from-picker"`, `id="country-picker"`,
 		`data-chips="work_modes"`, `data-chips="work_types"`, `data-value="ai_training"`, `data-chips="alert_frequency"`} {
@@ -103,8 +103,8 @@ func TestBillingDecidesThePlanChoice(t *testing.T) {
 	if !strings.Contains(off, "Coming soon") || strings.Contains(off, `data-chips="plan"`) {
 		t.Error("billing off: the paid plan must show as coming soon, with no plan choice")
 	}
-	on := get(serve(t, Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900}), "/").Body.String()
-	for _, want := range []string{`data-chips="plan"`, "KES 650", "KES 6900", `data-billing="on"`} {
+	on := get(serve(t, Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900, PriceMonthUSD: 5, PriceYearUSD: 53}), "/").Body.String()
+	for _, want := range []string{`data-chips="plan"`, ">$0<", ">$5<", ">$53<", `data-billing="on"`} {
 		if !strings.Contains(on, want) {
 			t.Errorf("billing on: %q missing", want)
 		}
@@ -133,7 +133,7 @@ func TestMissingBuildStopsStartup(t *testing.T) {
 }
 
 func TestMPesaOnlyForVisitorsInKenya(t *testing.T) {
-	site := Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900}
+	site := Site{Name: "TJ", FreePairs: 2, PaidPairs: 6, PriceMonthKES: 650, PriceYearKES: 6900, PriceMonthUSD: 5, PriceYearUSD: 53}
 	mux := serveWith(t, site, "CF-IPCountry")
 	page := func(country string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -148,12 +148,15 @@ func TestMPesaOnlyForVisitorsInKenya(t *testing.T) {
 	if !strings.Contains(ke.Body.String(), "M-Pesa") || !strings.Contains(ke.Body.String(), `data-method="mobile_money"`) {
 		t.Error("Kenya: M-Pesa missing")
 	}
+	if body := ke.Body.String(); !strings.Contains(body, ">KES 650<") || strings.Contains(body, "$") || strings.Contains(body, `data-method="card"`) {
+		t.Error("Kenya: want prices in shillings only, and M-Pesa as the only way to pay")
+	}
 	if ke.Header().Get("Vary") != "CF-IPCountry" {
 		t.Errorf("Vary = %q; caches would mix the two versions", ke.Header().Get("Vary"))
 	}
 	for _, c := range []string{"NG", "US", "", "ke-but-not-really"} {
-		if body := page(c).Body.String(); strings.Contains(body, "M-Pesa") || strings.Contains(body, "mobile_money") {
-			t.Errorf("country %q: M-Pesa shown", c)
+		if body := page(c).Body.String(); strings.Contains(body, "M-Pesa") || strings.Contains(body, "mobile_money") || strings.Contains(body, "KES") {
+			t.Errorf("country %q: M-Pesa or shillings shown", c)
 		}
 	}
 	// Without a configured header nobody is treated as being in Kenya, whatever they send.

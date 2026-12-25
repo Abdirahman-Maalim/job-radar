@@ -5,21 +5,24 @@ import type { CheckoutRequest, Interval, PayMethod } from "./types";
 
 /**
  * The plan and payment choice (templates/partials.html "upgrade-choice") inside box.
- * M-Pesa is offered only when mobileMoney is true: the person lives in Kenya, by the
- * country they gave us. The API checks the same before it takes any money.
+ * mobileMoney is true when the person lives in Kenya, by the country they gave us: they
+ * pay with M-Pesa in shillings. Everyone else pays by card in dollars. The API checks the
+ * same before it takes any money.
  */
 export function offerUpgrade(box: HTMLElement, token: string, mobileMoney: boolean, paidUntil = ""): void {
   const plan = ChipGroup.find<Interval>(box, "plan");
   const method = ChipGroup.find<PayMethod>(box, "method");
-  const mpesa = box.querySelector<HTMLButtonElement>('[data-value="mobile_money"]')!;
-  mpesa.hidden = !mobileMoney;
+  box.querySelector<HTMLButtonElement>('[data-value="mobile_money"]')!.hidden = !mobileMoney;
+  box.querySelector<HTMLButtonElement>('[data-value="card"]')!.hidden = mobileMoney;
+  box.querySelectorAll<HTMLElement>("[data-usd]").forEach((s) => {
+    s.textContent = (mobileMoney ? s.dataset.kes : s.dataset.usd) ?? "";
+  });
   const pay = box.querySelector<HTMLButtonElement>("#pay")!;
   const hint = box.querySelector<HTMLElement>("#method-hint")!;
   const errorBox = box.querySelector<HTMLElement>("#pay-error")!;
   const saved = loadChoice();
   if (saved.interval) plan.set([saved.interval]);
-  if (saved.method === "mobile_money" && mobileMoney) method.set(["mobile_money"]);
-  else if (!mobileMoney || saved.method === "card") method.set(["card"]);
+  method.set([mobileMoney ? "mobile_money" : "card"]);
   const refresh = () => {
     pay.disabled = !plan.value() || !method.value();
     hint.textContent =

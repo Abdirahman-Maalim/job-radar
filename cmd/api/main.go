@@ -96,6 +96,7 @@ func run(logger *slog.Logger) error {
 		FreePairs: plan.FreeLanguagePairs, PaidPairs: plan.PaidLanguagePairs}
 	if cfg.Billing != nil {
 		site.PriceMonthKES, site.PriceYearKES = cfg.Billing.PricesKES["month"], cfg.Billing.PricesKES["year"]
+		site.PriceMonthUSD, site.PriceYearUSD = cfg.Billing.PricesUSD["month"], cfg.Billing.PricesUSD["year"]
 	}
 	pages, err := web.New(site, cfg.CountryHeader)
 	if err != nil {

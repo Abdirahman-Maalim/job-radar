@@ -56,11 +56,12 @@ func signWith(key string, body []byte) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// fakePaystack answers the three calls job-radar makes, from transactions the test sets up.
+// fakePaystack answers the four calls job-radar makes, from transactions the test sets up.
 type fakePaystack struct {
 	mu   sync.Mutex
 	init []InitRequest
 	txs  map[string]map[string]any // reference -> verify answer
+	plan map[string]any            // the answer for any plan
 }
 
 func (f *fakePaystack) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -85,6 +86,8 @@ func (f *fakePaystack) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answer(tx)
+	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/plan/"):
+		answer(f.plan)
 	case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/manage/link"):
 		answer(map[string]string{"link": "https://paystack.com/manage/subscriptions/xyz"})
 	default:
@@ -116,12 +119,13 @@ func setup(t *testing.T) (owner *pgxpool.Pool, h *Handler, fake *fakePaystack) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { owner.Close(); app.Close() })
-	fake = &fakePaystack{txs: map[string]map[string]any{}}
+	fake = &fakePaystack{txs: map[string]map[string]any{}, plan: map[string]any{"currency": "USD", "amount": 500}}
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
 	cfg := &config.BillingConfig{SecretKey: testKey, PaystackURL: srv.URL,
 		Plans:     map[string]string{"month": "PLN_testmonth1", "year": "PLN_testyear12"},
-		PricesKES: map[string]int64{"month": 650, "year": 6900}, Countries: []string{"KE", "UG"}}
+		PricesKES: map[string]int64{"month": 650, "year": 6900},
+		PricesUSD: map[string]int64{"month": 5, "year": 53}, Countries: []string{"KE", "UG"}}
 	h = &Handler{Pool: app, Paystack: NewPaystack(testKey, srv.URL), Config: cfg, Secret: secret,
 		BaseURL: "https://jobs.example", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	return owner, h, fake
@@ -192,24 +196,27 @@ func near(a, b time.Time) bool { d := a.Sub(b); return d > -time.Minute && d < t
 
 func TestCheckoutSendsTheRightPayment(t *testing.T) {
 	owner, h, fake := setup(t)
-	email, id := activeUser(t, owner, h, "KE")
+	email, id := activeUser(t, owner, h, "UG")
 	tok := manage.Sign(secret, id, time.Now().Add(time.Hour))
+	_, kenyan := activeUser(t, owner, h, "KE")
+	kenyanTok := manage.Sign(secret, kenyan, time.Now().Add(time.Hour))
 
+	fake.plan["amount"] = 5300
 	rec := call(h.Checkout, tok, `{"interval":"year","method":"card"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "https://checkout.paystack.com/") {
 		t.Fatalf("card checkout: %d %s", rec.Code, rec.Body)
 	}
-	rec = call(h.Checkout, tok, `{"interval":"month","method":"mobile_money"}`)
+	rec = call(h.Checkout, kenyanTok, `{"interval":"month","method":"mobile_money"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("mobile money checkout: %d %s", rec.Code, rec.Body)
 	}
 	card, mm := fake.init[0], fake.init[1]
-	if card.Email != email || card.Plan != "PLN_testyear12" || card.Currency != "KES" || card.Amount != "690000" ||
+	if card.Email != email || card.Plan != "PLN_testyear12" || card.Currency != "USD" || card.Amount != "5300" ||
 		strings.Join(card.Channels, ",") != "card" || card.CallbackURL != "https://jobs.example/billing/done" ||
 		!refRe.MatchString(card.Reference) || !strings.Contains(card.Metadata, `"user_id":"`+id+`"`) {
 		t.Errorf("card checkout sent %+v", card)
 	}
-	if mm.Plan != "" || mm.Amount != "65000" || strings.Join(mm.Channels, ",") != "mobile_money" || mm.Reference == card.Reference {
+	if mm.Plan != "" || mm.Currency != "KES" || mm.Amount != "65000" || strings.Join(mm.Channels, ",") != "mobile_money" || mm.Reference == card.Reference {
 		t.Errorf("mobile money checkout sent %+v", mm)
 	}
 
@@ -240,6 +247,39 @@ func TestMPesaOnlyForPeopleInKenya(t *testing.T) {
 	}
 	if rec := call(h.Checkout, tok, `{"interval":"month","method":"card"}`); rec.Code != http.StatusOK {
 		t.Fatalf("card from Uganda: %d %s", rec.Code, rec.Body)
+	}
+	_, kenyan := activeUser(t, owner, h, "KE")
+	if rec := call(h.Checkout, manage.Sign(secret, kenyan, time.Now().Add(time.Hour)), `{"interval":"month","method":"card"}`); rec.Code != http.StatusBadRequest || len(fake.init) != 1 {
+		t.Fatalf("card from Kenya: %d %s, %d checkouts", rec.Code, rec.Body, len(fake.init))
+	}
+}
+
+// Paystack charges what the plan says, so a plan in shillings or at another price must
+// stop the checkout before anyone pays.
+func TestCheckoutStopsWhenThePlanChargesSomethingElse(t *testing.T) {
+	owner, h, fake := setup(t)
+	_, id := activeUser(t, owner, h, "UG")
+	tok := manage.Sign(secret, id, time.Now().Add(time.Hour))
+	for _, plan := range []map[string]any{{"currency": "KES", "amount": 500}, {"currency": "USD", "amount": 50000}} {
+		fake.plan = plan
+		if rec := call(h.Checkout, tok, `{"interval":"month","method":"card"}`); rec.Code != http.StatusBadGateway || len(fake.init) != 0 {
+			t.Errorf("plan %v: %d, %d checkouts", plan, rec.Code, len(fake.init))
+		}
+	}
+}
+
+// 650 US cents is not KES 650: each way of paying counts only in its own currency.
+func TestPaymentInTheWrongCurrencyIsNotGranted(t *testing.T) {
+	owner, h, fake := setup(t)
+	_, id := activeUser(t, owner, h, "UG")
+	for currency, plan := range map[string]string{"KES": "PLN_testmonth1", "USD": ""} {
+		ref := "jr-" + currency + fmt.Sprint(time.Now().UnixNano())
+		fake.addTx(ref, map[string]any{"status": "success", "amount": 65000, "currency": currency,
+			"plan": map[string]string{"plan_code": plan}, "customer": map[string]string{"customer_code": "CUS_x1"},
+			"metadata": map[string]string{"user_id": id, "interval": "month"}})
+		if rec := webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref)); rec.Code != http.StatusOK || !paidUntil(t, owner, id).IsZero() {
+			t.Errorf("%s, plan %q: %d, paid until %v", currency, plan, rec.Code, paidUntil(t, owner, id))
+		}
 	}
 }
 
@@ -331,7 +371,7 @@ func TestPaymentOnAnUnknownPlanIsNotRetried(t *testing.T) {
 	owner, h, fake := setup(t)
 	_, id := activeUser(t, owner, h, "KE")
 	ref := "jr-unknown-plan" + strings.ReplaceAll(id[:8], "-", "")
-	fake.addTx(ref, map[string]any{"status": "success", "amount": 65000, "currency": "KES", "channel": "card",
+	fake.addTx(ref, map[string]any{"status": "success", "amount": 500, "currency": "USD", "channel": "card",
 		"paid_at": time.Now().Format(time.RFC3339), "plan": map[string]string{"plan_code": "PLN_retired99"},
 		"customer": map[string]string{"email": "x@example.com", "customer_code": "CUS_x1"},
 		"metadata": map[string]string{"user_id": id, "interval": "month"}})
@@ -345,7 +385,7 @@ func TestPaymentOnAnUnknownPlanIsNotRetried(t *testing.T) {
 
 func TestCardSubscriptionLifecycle(t *testing.T) {
 	owner, h, fake := setup(t)
-	email, id := activeUser(t, owner, h, "KE")
+	email, id := activeUser(t, owner, h, "UG")
 	tok := manage.Sign(secret, id, time.Now().Add(time.Hour))
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	cus, sub := "CUS_t"+suffix, "SUB_t"+suffix
@@ -353,9 +393,9 @@ func TestCardSubscriptionLifecycle(t *testing.T) {
 
 	// First payment (the checkout's metadata), then Paystack's subscription.create.
 	ref := "jr-card" + suffix
-	fake.addTx(ref, map[string]any{"status": "success", "amount": 65000, "currency": "KES", "channel": "card",
+	fake.addTx(ref, map[string]any{"status": "success", "amount": 500, "currency": "USD", "channel": "card",
 		"paid_at": time.Now().Format(time.RFC3339), "plan": map[string]string{"plan_code": "PLN_testmonth1"},
-		"customer": customer, "authorization": map[string]string{"country_code": "KE"},
+		"customer": customer, "authorization": map[string]string{"country_code": "UG"},
 		"metadata": map[string]string{"user_id": id, "interval": "month", "method": "card"}})
 	webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref))
 	next := time.Now().AddDate(0, 1, 0)
@@ -370,7 +410,7 @@ func TestCardSubscriptionLifecycle(t *testing.T) {
 	}
 
 	// While it renews: no second checkout, no account deletion, and the manage page works.
-	if rec := call(h.Checkout, tok, `{"interval":"year","method":"mobile_money"}`); rec.Code != http.StatusConflict {
+	if rec := call(h.Checkout, tok, `{"interval":"year","method":"card"}`); rec.Code != http.StatusConflict {
 		t.Errorf("checkout while renewing: %d", rec.Code)
 	}
 	mh := &manage.Handler{Pool: h.Pool, Secret: secret, Logger: h.Logger}
@@ -391,7 +431,7 @@ func TestCardSubscriptionLifecycle(t *testing.T) {
 	// A renewal carries no metadata: found by the customer's email, and extends the period.
 	ref2 := "jr-renew" + suffix
 	renewAt := time.Now().AddDate(0, 1, 0)
-	fake.addTx(ref2, map[string]any{"status": "success", "amount": 65000, "currency": "KES", "channel": "card",
+	fake.addTx(ref2, map[string]any{"status": "success", "amount": 500, "currency": "USD", "channel": "card",
 		"paid_at": renewAt.Format(time.RFC3339), "plan": map[string]string{"plan_code": "PLN_testmonth1"},
 		"customer": customer, "metadata": ""})
 	webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref2))

@@ -33,12 +33,26 @@ type Site struct {
 	ContactEmail  string // shown on the privacy page; may be empty
 	PriceMonthKES int64  // 0 when billing is off: the paid plan is shown as "coming soon"
 	PriceYearKES  int64
+	PriceMonthUSD int64
+	PriceYearUSD  int64
 	FreePairs     int // language pairs on the free plan
 	PaidPairs     int
 }
 
 // Billing reports whether the paid plan can be bought.
-func (s Site) Billing() bool { return s.PriceMonthKES > 0 && s.PriceYearKES > 0 }
+func (s Site) Billing() bool {
+	return s.PriceMonthKES > 0 && s.PriceYearKES > 0 && s.PriceMonthUSD > 0 && s.PriceYearUSD > 0
+}
+
+// Prices are what one visitor sees: shillings in Kenya, dollars everywhere else.
+type Prices struct{ Free, Month, Year string }
+
+func (s Site) prices(kenya bool) Prices {
+	if kenya {
+		return Prices{"KES 0", fmt.Sprint("KES ", s.PriceMonthKES), fmt.Sprint("KES ", s.PriceYearKES)}
+	}
+	return Prices{"$0", fmt.Sprint("$", s.PriceMonthUSD), fmt.Sprint("$", s.PriceYearUSD)}
+}
 
 type page struct {
 	file, title, script string
@@ -65,7 +79,7 @@ const PageCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-sr
 
 // Handler serves the rendered pages and the built assets.
 type Handler struct {
-	// Each page is rendered twice: for visitors in Kenya (M-Pesa shown) and everyone else.
+	// Each page is rendered twice: for visitors in Kenya (M-Pesa, shillings) and everyone else (card, dollars).
 	pages         map[string]map[bool][]byte
 	assets        map[string][]byte
 	countryHeader string
@@ -118,7 +132,7 @@ func newHandler(site Site, fsys fs.FS) (*Handler, error) {
 		h.pages[route] = map[bool][]byte{}
 		for _, kenya := range []bool{false, true} {
 			var b bytes.Buffer
-			data := map[string]any{"Site": site, "Title": p.title, "Script": p.script, "Year": time.Now().Year(), "Kenya": kenya, "NoIndex": !p.public}
+			data := map[string]any{"Site": site, "Title": p.title, "Script": p.script, "Year": time.Now().Year(), "Kenya": kenya, "Price": site.prices(kenya), "NoIndex": !p.public}
 			if p.public {
 				data["Canonical"] = site.BaseURL + route
 			}

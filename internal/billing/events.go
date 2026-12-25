@@ -121,12 +121,13 @@ func (h *Handler) chargeSuccess(ctx context.Context, reference string) error {
 		h.Logger.Warn("paystack webhook: payment not successful on verify", "status", t.Status)
 		return nil
 	}
-	interval := t.Metadata.Interval
+	// A card pays for a plan, in dollars. Mobile money has no plan and pays in shillings.
+	interval, currency, prices := t.Metadata.Interval, "KES", h.Config.PricesKES
 	if t.Plan.Code != "" {
-		interval = h.intervalOfPlan(t.Plan.Code)
+		interval, currency, prices = h.intervalOfPlan(t.Plan.Code), "USD", h.Config.PricesUSD
 	}
-	price, known := h.Config.PricesKES[interval]
-	if t.Currency != "KES" || !known {
+	price, known := prices[interval]
+	if t.Currency != currency || !known {
 		h.Logger.Error("paystack webhook: payment for an unknown plan or currency; not granted",
 			"reference", reference, "currency", t.Currency)
 		return nil

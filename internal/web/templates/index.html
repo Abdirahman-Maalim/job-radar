@@ -76,21 +76,21 @@
     <div class="plans">
       <div class="plan">
         <span class="plan-name">Free</span>
-        <span class="price">KES 0</span>
+        <span class="price">{{.Price.Free}}</span>
         <ul class="ticks"><li>{{.Site.FreePairs}} language pairs</li><li>New jobs after a short delay</li><li>Instant, daily or weekly emails</li></ul>
         <a class="btn btn-outline" href="#signup">Start free</a>
       </div>
       <div class="plan plan-paid on-dark">
         <div class="plan-top"><span class="plan-name">Paid</span><span class="flag">Instant</span></div>
         {{if .Site.Billing}}
-        <span class="price"><span id="paid-price" data-month="KES {{.Site.PriceMonthKES}}" data-year="KES {{.Site.PriceYearKES}}">KES {{.Site.PriceMonthKES}}</span> <small id="paid-per">/month</small></span>
+        <span class="price"><span id="paid-price" data-month="{{.Price.Month}}" data-year="{{.Price.Year}}">{{.Price.Month}}</span> <small id="paid-per">/month</small></span>
         {{else}}
         <span class="price">Coming soon</span>
         {{end}}
         <ul class="ticks">
           <li>Up to {{.Site.PaidPairs}} language pairs</li>
           <li>New jobs the moment we find them</li>
-          {{if .Kenya}}<li>Pay with your preferred option: M-Pesa, card or other mobile money</li>
+          {{if .Kenya}}<li>Pay with M-Pesa</li>
           {{else}}<li>Pay by card: Visa, Mastercard or American Express</li>{{end}}
         </ul>
         {{if .Site.Billing}}
@@ -98,9 +98,10 @@
         <div class="pay" id="pay-choice" hidden>
           <span class="pay-title">How would you like to pay?</span>
           {{if .Kenya}}
-          <button type="button" class="method" data-method="mobile_money"><span><b>M-Pesa</b><small>Quickest in Kenya · <span data-price-label>KES {{.Site.PriceMonthKES}} for a month</span></small></span></button>
-          {{end}}
+          <button type="button" class="method" data-method="mobile_money"><span><b>M-Pesa</b><small><span data-price-label>{{.Price.Month}} for a month</span></small></span></button>
+          {{else}}
           <button type="button" class="method" data-method="card"><span><b>Card</b><small>Visa, Mastercard or Amex · renews automatically</small></span></button>
+          {{end}}
           <span class="hint">Next: your languages and email. You pay right after confirming your email.</span>
         </div>
         {{end}}
@@ -134,11 +135,11 @@
           {{if .Site.Billing}}
           <span class="label" id="plan-label">Plan</span>
           <div class="chips chips-plan" data-chips="plan" role="group" aria-labelledby="plan-label">
-            <button type="button" class="chip" data-value="free" aria-pressed="true">Free<small>KES 0</small></button>
-            <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>KES {{.Site.PriceMonthKES}}</small></button>
-            <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>KES {{.Site.PriceYearKES}}</small></button>
+            <button type="button" class="chip" data-value="free" aria-pressed="true">Free<small>{{.Price.Free}}</small></button>
+            <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>{{.Price.Month}}</small></button>
+            <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>{{.Price.Year}}</small></button>
           </div>
-          <p class="hint">{{if .Kenya}}Pay with M-Pesa, card or other mobile money{{else}}Pay by card{{end}} right after confirming your email.
+          <p class="hint">{{if .Kenya}}Pay with M-Pesa{{else}}Pay by card{{end}} right after confirming your email.
              Start with {{.Site.FreePairs}} pairs; add up to {{.Site.PaidPairs}} once you've upgraded.</p>
           {{end}}
           <label class="consent"><input type="checkbox" name="consent" required>
@@ -158,7 +159,7 @@
         <h3>Check your email</h3>
         <p>We sent you a confirmation link. <em>Your alerts start the moment you open it.</em>
            Nothing arrived? Check your spam folder.</p>
-        <p id="done-pay" hidden>After confirming, you'll pay with {{if .Kenya}}<strong>M-Pesa, card or other mobile money</strong>{{else}}<strong>your card</strong>{{end}} and go instant straight away.</p>
+        <p id="done-pay" hidden>After confirming, you'll pay with {{if .Kenya}}<strong>M-Pesa</strong>{{else}}<strong>your card</strong>{{end}} and go instant straight away.</p>
       </div>
     </div>
   </div>
@@ -170,9 +171,9 @@
     <details><summary>Is it really free?</summary><p>Yes. The free plan covers {{.Site.FreePairs}} language pairs with a short delay on new jobs. Paid sends them the moment we find them and covers up to {{.Site.PaidPairs}} pairs.</p></details>
     <details><summary>Do you charge to apply?</summary><p>Never. You apply on the employer's own site. Nobody legitimate asks for money to apply for a job.</p></details>
     {{if .Kenya}}
-    <details><summary>Can I pay with M-Pesa?</summary><p>Yes: M-Pesa is the quickest way in Kenya, for a month or a year at a time. You can also pay by card, which renews automatically and can be cancelled any time.</p></details>
+    <details><summary>Can I pay with M-Pesa?</summary><p>Yes, for a month or a year at a time. It doesn't renew by itself: we email you before it runs out.</p></details>
     {{else}}
-    <details><summary>How do I pay?</summary><p>By card (Visa, Mastercard or American Express), monthly or yearly. It renews automatically and you can cancel any time from your alert settings.</p></details>
+    <details><summary>How do I pay?</summary><p>By card (Visa, Mastercard or American Express), in US dollars, monthly or yearly. It renews automatically and you can cancel any time from your alert settings.</p></details>
     {{end}}
     <details><summary>Which companies do you watch?</summary><p>Hundreds: language companies such as LanguageLine, Propio, Welocalize and RWS on their own careers pages, plus interpreting and translation jobs from job boards like Jooble and Adzuna.</p></details>
   </div>
