@@ -88,7 +88,7 @@ func (n *Notifier) reminderMessage(r reminder) mail.Message {
 	mpesa := r.Country == "KE"
 	how := "by card"
 	if mpesa {
-		how = "with M-Pesa or card"
+		how = "with M-Pesa"
 	}
 	body := fmt.Sprintf("Your instant job alerts end on %s.\n\n"+
 		"After that you'll move to the free plan: new jobs arrive after a short delay, for up to %d language pairs.\n"+

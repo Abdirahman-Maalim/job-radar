@@ -33,8 +33,9 @@ type Config struct {
 // BillingConfig is how the paid plan is sold through Paystack.
 type BillingConfig struct {
 	SecretKey   string            // sk_test_… or sk_live_…; never logged
-	Plans       map[string]string // interval ("month", "year") -> Paystack plan code
-	PricesKES   map[string]int64  // interval -> price in whole KES
+	Plans       map[string]string // interval ("month", "year") -> Paystack plan code, in USD
+	PricesKES   map[string]int64  // interval -> M-Pesa price in whole KES
+	PricesUSD   map[string]int64  // interval -> card price in whole USD
 	Countries   []string          // where the paid plan is sold (ISO codes)
 	PaystackURL string            // https://api.paystack.co; tests use a fake
 }
@@ -125,17 +126,21 @@ func LoadBilling(env string) (*BillingConfig, error) {
 		return nil, errors.New("PAYSTACK_SECRET_KEY must be a test key (sk_test_) outside production")
 	}
 	b := &BillingConfig{SecretKey: key, Plans: map[string]string{}, PricesKES: map[string]int64{},
-		PaystackURL: "https://api.paystack.co"}
+		PricesUSD: map[string]int64{}, PaystackURL: "https://api.paystack.co"}
 	for interval, name := range map[string]string{"month": "MONTHLY", "year": "YEARLY"} {
 		code := os.Getenv("PAYSTACK_PLAN_" + name)
 		if !planCodeRe.MatchString(code) {
 			return nil, errors.New("PAYSTACK_PLAN_" + name + " must be a Paystack plan code (PLN_…)")
 		}
-		price, err := strconv.ParseInt(os.Getenv("PAYSTACK_PRICE_"+name+"_KES"), 10, 64)
-		if err != nil || price < 1 || price > 1_000_000 {
-			return nil, errors.New("PAYSTACK_PRICE_" + name + "_KES must be the plan's price in whole KES")
+		for currency, prices := range map[string]map[string]int64{"KES": b.PricesKES, "USD": b.PricesUSD} {
+			setting := "PAYSTACK_PRICE_" + name + "_" + currency
+			price, err := strconv.ParseInt(os.Getenv(setting), 10, 64)
+			if err != nil || price < 1 || price > 1_000_000 {
+				return nil, errors.New(setting + " must be the price in whole " + currency)
+			}
+			prices[interval] = price
 		}
-		b.Plans[interval], b.PricesKES[interval] = code, price
+		b.Plans[interval] = code
 	}
 	if b.Plans["month"] == b.Plans["year"] {
 		return nil, errors.New("PAYSTACK_PLAN_MONTHLY and PAYSTACK_PLAN_YEARLY must be different plans")

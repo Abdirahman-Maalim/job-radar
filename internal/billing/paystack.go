@@ -1,6 +1,6 @@
-// Package billing sells the paid plan through Paystack: cards renew on Paystack's side,
-// mobile money (M-Pesa) buys a prepaid month or year. Paystack's signed webhooks are
-// the only thing that makes anyone paid; the page a customer returns to after paying
+// Package billing sells the paid plan through Paystack: cards pay in US dollars
+// and renew on Paystack's side; in Kenya, M-Pesa buys a prepaid month or year in
+// shillings. Paystack's signed webhooks are the only thing that makes anyone paid; the page a customer returns to after paying
 // is never trusted.
 package billing
 
@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// Paystack is a minimal client for the three Paystack calls job-radar needs.
+// Paystack is a minimal client for the four Paystack calls job-radar needs.
 type Paystack struct {
 	SecretKey string // sent only in the Authorization header; never logged
 	BaseURL   string // https://api.paystack.co
@@ -106,6 +106,23 @@ func (p *Paystack) Initialize(ctx context.Context, in InitRequest) (string, erro
 		return "", fmt.Errorf("%w: unexpected checkout address", ErrPaystack)
 	}
 	return out.AuthorizationURL, nil
+}
+
+// CheckPlan makes sure a plan charges exactly this much. Paystack takes the amount and
+// currency of the plan, not of the checkout.
+func (p *Paystack) CheckPlan(ctx context.Context, code, currency string, amount int64) error {
+	var out struct {
+		Amount   int64  `json:"amount"`
+		Currency string `json:"currency"`
+	}
+	if err := p.do(ctx, http.MethodGet, "/plan/"+url.PathEscape(code), nil, &out); err != nil {
+		return err
+	}
+	if out.Currency != currency || out.Amount != amount {
+		return fmt.Errorf("%w: the plan charges %s %d, the settings say %s %d (in cents)",
+			ErrPaystack, out.Currency, out.Amount, currency, amount)
+	}
+	return nil
 }
 
 // Transaction is what Paystack's verify call says about a payment.

@@ -51,18 +51,18 @@
 {{end}}
 
 {{/* Plan and payment choice, shared by the confirm page and the settings page. The page's
-     script shows the M-Pesa chip only for people who live in Kenya. */}}
+     script picks the price and the way to pay from the country they gave at sign-up:
+     M-Pesa in shillings for Kenya, card in dollars for everyone else. */}}
 {{define "upgrade-choice"}}
       <span class="label" id="u-plan-label">Plan</span>
       <div class="chips chips-plan chips-2" data-chips="plan" role="group" aria-labelledby="u-plan-label">
-        <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>KES {{.Site.PriceMonthKES}}</small></button>
-        <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>KES {{.Site.PriceYearKES}}</small></button>
+        <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small data-kes="KES {{.Site.PriceMonthKES}}" data-usd="${{.Site.PriceMonthUSD}}"></small></button>
+        <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small data-kes="KES {{.Site.PriceYearKES}}" data-usd="${{.Site.PriceYearUSD}}"></small></button>
       </div>
       <span class="label" id="u-method-label">Pay with</span>
-      <!-- M-Pesa is shown only to people who live in Kenya (the country they gave at sign-up). -->
       <div class="chips chips-plan chips-2" data-chips="method" role="group" aria-labelledby="u-method-label">
-        <button type="button" class="chip" data-value="mobile_money" aria-pressed="false" hidden>M-Pesa<small>Quickest in Kenya</small></button>
-        <button type="button" class="chip" data-value="card" aria-pressed="false">Card<small>Visa, Mastercard, Amex</small></button>
+        <button type="button" class="chip" data-value="mobile_money" aria-pressed="false" hidden>M-Pesa<small>Kenyan shillings</small></button>
+        <button type="button" class="chip" data-value="card" aria-pressed="false" hidden>Card<small>Visa, Mastercard, Amex</small></button>
       </div>
       <p class="hint" id="method-hint"></p>
       <p class="err err-form" id="pay-error" role="alert"></p>

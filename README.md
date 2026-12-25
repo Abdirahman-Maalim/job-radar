@@ -9,7 +9,7 @@ jobs that fit your languages, type of work and work mode, and emails them to you
 | Plan | Price | Language pairs | New jobs arrive |
 |------|-------|----------------|-----------------|
 | Free | $0 | up to 2 | after a delay (`FREE_DELIVERY_DELAY`, 12h in production) |
-| Paid | KES 650/month or KES 6,900/year | up to 6 | at once |
+| Paid | $5/month or $53/year; in Kenya KES 650 or KES 6,900 | up to 6 | at once |
 
 A user is on the paid plan while a row in `subscriptions` has `paid_until` in the future.
 Only the payment provider's signed webhook writes that table, never a user's own request.
@@ -73,9 +73,10 @@ visitors never cause a database query. New jobs appear there after `PUBLIC_JOBS_
 subscribers see them first. Jobs from Jooble and Adzuna are left out: they are allowed in emails
 only. `/sitemap.xml` lists the languages with jobs; pages opened from email links are `noindex`.
 
-Payment options follow the visitor's country: people in Kenya see M-Pesa next to card, everyone
-else sees card. The page uses the country header from the proxy (`VISITOR_COUNTRY_HEADER`), and
-the API independently refuses mobile money for anyone whose sign-up country isn't Kenya.
+Payment options follow the visitor's country: people in Kenya see M-Pesa and prices in
+shillings, everyone else sees card and prices in US dollars. The page uses the country header
+from the proxy (`VISITOR_COUNTRY_HEADER`), and the API independently allows only the way to pay that
+belongs to the country given at sign-up.
 
 **My alerts** (`/manage`) opens from the link in every alert email. People change their
 languages and settings, go instant or add M-Pesa time, update or cancel their card on Paystack,
@@ -213,8 +214,9 @@ Production runs on k3s. See [deploy/README.md](deploy/README.md).
 
 ### Payments
 
-Paystack takes the money: **cards** subscribe and renew on Paystack's side, **mobile money (M-Pesa)**
-buys a prepaid month or year. Only Paystack's signed webhook makes anyone paid, and job-radar then asks
+Paystack takes the money: **cards** pay in US dollars, subscribe and renew on Paystack's side;
+in Kenya, **M-Pesa** buys a prepaid month or year in shillings. Paystack charges a card what its plan
+says, so checkout first checks that the plan matches our dollar price. Only Paystack's signed webhook makes anyone paid, and job-radar then asks
 Paystack directly what was paid (`/transaction/verify`) before granting anything; the page a customer
 returns to after paying is never trusted. Each event is applied once, every payment is recorded in a
 `payments` ledger kept for tax (no names or emails; it outlives deleted accounts), and

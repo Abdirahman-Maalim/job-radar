@@ -26,6 +26,8 @@ func setBillingEnv(t *testing.T, key string) {
 	t.Setenv("PAYSTACK_PLAN_YEARLY", "PLN_yearly1234")
 	t.Setenv("PAYSTACK_PRICE_MONTHLY_KES", "650")
 	t.Setenv("PAYSTACK_PRICE_YEARLY_KES", "6900")
+	t.Setenv("PAYSTACK_PRICE_MONTHLY_USD", "5")
+	t.Setenv("PAYSTACK_PRICE_YEARLY_USD", "53")
 	t.Setenv("BILLING_COUNTRIES", "ke, ug,KE")
 }
 
@@ -146,7 +148,7 @@ func TestBillingLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := c.Billing
-	if b.Plans["month"] != "PLN_monthly123" || b.PricesKES["year"] != 6900 ||
+	if b.Plans["month"] != "PLN_monthly123" || b.PricesKES["year"] != 6900 || b.PricesUSD["month"] != 5 || b.PricesUSD["year"] != 53 ||
 		strings.Join(b.Countries, ",") != "KE,UG" || b.PaystackURL != "https://api.paystack.co" {
 		t.Fatalf("got %+v", b)
 	}
@@ -160,6 +162,7 @@ func TestBillingRejects(t *testing.T) {
 		"same plan twice":         {"", "sk_test_abc", "PAYSTACK_PLAN_YEARLY", "PLN_monthly123"},
 		"missing price":           {"", "sk_test_abc", "PAYSTACK_PRICE_YEARLY_KES", ""},
 		"price in cents":          {"", "sk_test_abc", "PAYSTACK_PRICE_MONTHLY_KES", "65000.5"},
+		"missing dollar price":    {"", "sk_test_abc", "PAYSTACK_PRICE_MONTHLY_USD", ""},
 		"no countries":            {"", "sk_test_abc", "BILLING_COUNTRIES", " , "},
 		"country name":            {"", "sk_test_abc", "BILLING_COUNTRIES", "Kenya"},
 	} {

@@ -33,7 +33,6 @@
 <main id="main"
   data-billing="{{if .Site.Billing}}on{{else}}off{{end}}"
   data-kenya="{{if .Kenya}}yes{{else}}no{{end}}"
-  data-price-month="{{.Site.PriceMonthKES}}" data-price-year="{{.Site.PriceYearKES}}"
   data-free-pairs="{{.Site.FreePairs}}" data-paid-pairs="{{.Site.PaidPairs}}">
 {{block "main" .}}{{end}}
 </main>
