@@ -196,6 +196,7 @@ func TestNoBoard(t *testing.T) {
 		fmt.Errorf("x: %w", sources.ErrBadSlug):                                   true,
 		fmt.Errorf("x: %w: %v", sources.ErrUnexpectedBody, "invalid character"):   true,
 		fmt.Errorf("x: %w", &net.DNSError{Err: "no such host", IsNotFound: true}): true,
+		fmt.Errorf("x: %w", sources.ErrTooLarge):                                  false,
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 429}):                      false,
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 503}):                      false,
 		fmt.Errorf("x: %w", &sources.StatusError{Code: 403}):                      false,

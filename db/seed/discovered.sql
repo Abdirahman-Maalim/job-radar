@@ -115,3 +115,20 @@ INSERT INTO companies (name, ats, ats_slug) VALUES ('Cohere', 'ashby', 'cohere')
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Duolingo', 'breezy', 'duolingo') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Babbel', 'ashby', 'babbel') ON CONFLICT (ats, ats_slug) DO NOTHING;
 INSERT INTO companies (name, ats, ats_slug) VALUES ('Preply', 'ashby', 'preply') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('TransPerfect', 'recruitee', 'transperfect') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Volga Partners', 'workable', 'volga-partners') ON CONFLICT (ats, ats_slug) DO NOTHING;
+-- A real board with no open jobs on 2026-12-25.
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Voyce Global', 'workable', 'voyce-global') ON CONFLICT (ats, ats_slug) DO NOTHING;
+
+-- 2026-12-25: more boards with language jobs, each found through its own job pages.
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Language Services Associates', 'lever', 'lsaweb') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('ICS', 'workable', 'ics') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Wing Assistant', 'lever', 'getwingapp') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Isentia', 'teamtailor', 'isentia-1732508121') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Kabam', 'lever', 'kabam') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('PSI CRO', 'smartrecruiters', 'PSICRO') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('Infopro Learning', 'recruitee', 'infoprolearning') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('SK hynix America', 'greenhouse', 'skhynixamerica') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('PeopleCert', 'workable', 'peoplecert') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('LG2', 'recruitee', 'lg2grp') ON CONFLICT (ats, ats_slug) DO NOTHING;
+INSERT INTO companies (name, ats, ats_slug) VALUES ('LRN', 'workable', 'lrn-corporation') ON CONFLICT (ats, ats_slug) DO NOTHING;

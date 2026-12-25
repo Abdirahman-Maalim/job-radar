@@ -65,8 +65,8 @@ func TestGetJSONRejectsHugeBody(t *testing.T) {
 	c := testClient()
 	c.MaxBody = 100
 	var v any
-	if err := c.GetJSON(context.Background(), srv.URL, &v); err == nil {
-		t.Fatal("expected an error for a body over MaxBody")
+	if err := c.GetJSON(context.Background(), srv.URL, &v); !errors.Is(err, ErrTooLarge) || errors.Is(err, ErrUnexpectedBody) {
+		t.Fatalf("err = %v, want ErrTooLarge", err)
 	}
 }
 
