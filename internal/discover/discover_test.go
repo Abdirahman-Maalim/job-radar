@@ -136,6 +136,17 @@ func TestFindPrefersCareersPageLinks(t *testing.T) {
 	}
 }
 
+func TestFindChecksOnlyTheBoardTheListNames(t *testing.T) {
+	f, calls := newFinder(nil, map[string]map[string]int{"breezy": {"acme-interpreters": 3}, "greenhouse": {"acme": 9}})
+	res, status := f.Find(context.Background(), Company{Name: "Acme", Website: "https://acme-interpreters.breezy.hr"})
+	if status != Found || res.ATS != "breezy" || res.Slug != "acme-interpreters" || res.Jobs != 3 || res.Via != ViaBoard {
+		t.Fatalf("got %+v, %v", res, status)
+	}
+	if _, status := f.Find(context.Background(), Company{Name: "Acme", Website: "https://apply.workable.com/gone"}); status != NotFound || len(*calls) != 2 {
+		t.Fatalf("empty board: status %v, calls %v; the name must not be guessed", status, *calls)
+	}
+}
+
 func TestFindFallsBackToNameGuesses(t *testing.T) {
 	f, _ := newFinder(fakePages{}, map[string]map[string]int{"ashby": {"acme": 3}})
 	res, status := f.Find(context.Background(), Company{Name: "Acme Group"})

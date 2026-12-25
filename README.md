@@ -159,7 +159,7 @@ make notify                 # send the due emails (see them at localhost:8025)
 | `make test` | Unit tests with the race detector |
 | `make test-integration` | Database tests against your local Postgres, as the real roles |
 | `make sec` | Vulnerability, lint, security and secret scans |
-| `make discover` | Find ATS boards for the companies in `db/seed/watchlist.txt` |
+| `make discover` | Find ATS boards for the companies in `db/seed/watchlist.txt` (`LIST=db/seed/watchlist-more.txt` for the longer list) |
 | `make reclassify` | Re-run the classifier over stored jobs after improving its rules |
 | `make db-status` | Show applied migrations |
 

@@ -43,6 +43,7 @@ func run(logger *slog.Logger) error {
 	retryFile := flag.String("retry-file", "", "also write the companies that could not be checked here, in watch-list format")
 	pauseAfter := flag.Int("pause-after", 3, "stop probing an ATS after this many unclear answers in a row (0 = never)")
 	linksOnly := flag.Bool("links-only", false, "only follow links on careers pages; skip the name guesses (fast)")
+	only := flag.String("only", "", "ask just this ATS, e.g. workable: for a retry after it refused")
 	flag.Parse()
 	if *workers < 1 || *workers > 8 {
 		return errors.New("-workers must be between 1 and 8")
@@ -93,6 +94,14 @@ func run(logger *slog.Logger) error {
 			"ukg":             sources.UKG{Client: client},
 			"smartrecruiters": sources.SmartRecruiters{Client: client},
 		},
+	}
+
+	if *only != "" {
+		src, ok := finder.Sources[*only]
+		if !ok {
+			return fmt.Errorf("-only: unknown ATS %q", *only)
+		}
+		finder.Sources = map[string]sources.Source{*only: src}
 	}
 
 	start := time.Now()

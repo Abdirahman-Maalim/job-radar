@@ -34,11 +34,12 @@ var Order = []string{"greenhouse", "lever", "ashby", "workable", "recruitee", "s
 const (
 	ViaLink  = "careers page link"
 	ViaGuess = "name guess (check it)"
+	ViaBoard = "board link"
 )
 
 type Company struct {
 	Name    string
-	Website string // optional, e.g. "transperfect.com"
+	Website string // optional: "transperfect.com", or the job board itself, "https://acme.breezy.hr"
 }
 
 // Status is the outcome of looking for one company.
@@ -171,6 +172,17 @@ func (f *Finder) Find(ctx context.Context, c Company) (Result, Status) {
 			return true
 		}
 		return false
+	}
+
+	// The list names the board itself: check that one and nothing else.
+	if boards := FindLinks(c.Website); len(boards) > 0 {
+		if try(boards[0].ATS, boards[0].Slug, ViaBoard) {
+			return res, Found
+		}
+		if unsure {
+			return Result{Company: c}, Unsure
+		}
+		return Result{Company: c}, NotFound
 	}
 
 	if host, okHost := Host(c.Website); okHost {

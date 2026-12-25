@@ -49,11 +49,13 @@ db-seed:
 # Discovery output lives in .cache/ (git-ignored), not /tmp, so a reboot can't wipe a
 # finished run. Progress: tail -f .cache/discover/discover.log
 DISCOVER_DIR := .cache/discover
+# Another list: make discover LIST=db/seed/watchlist-more.txt
+LIST ?= db/seed/watchlist.txt
 
 # Finds each watch-list company's ATS board; writes SQL to review, never to the database.
 discover:
 	@mkdir -p $(DISCOVER_DIR)
-	go run ./cmd/discover -in db/seed/watchlist.txt -retry-file $(DISCOVER_DIR)/retry.txt \
+	go run ./cmd/discover -in $(LIST) -retry-file $(DISCOVER_DIR)/retry.txt \
 		> $(DISCOVER_DIR)/discovered.sql 2> $(DISCOVER_DIR)/discover.log
 	@grep 'discovery finished' $(DISCOVER_DIR)/discover.log
 	@echo "Review $(DISCOVER_DIR)/discovered.sql, then copy the lines you trust into db/seed/discovered.sql"
@@ -62,16 +64,17 @@ discover:
 # we can't read yet ("unsupported_systems" in the last log line), to decide what to add.
 discover-links:
 	@mkdir -p $(DISCOVER_DIR)
-	go run ./cmd/discover -links-only -in db/seed/watchlist.txt -retry-file $(DISCOVER_DIR)/retry.txt \
+	go run ./cmd/discover -links-only -in $(LIST) -retry-file $(DISCOVER_DIR)/retry.txt \
 		> $(DISCOVER_DIR)/discovered-links.sql 2> $(DISCOVER_DIR)/discover-links.log
 	@grep 'discovery finished' $(DISCOVER_DIR)/discover-links.log
 	@grep "can't read yet" $(DISCOVER_DIR)/discover-links.log | sed 's/.*"company":"\([^"]*\)".*"systems":"\([^"]*\)".*/  \1: \2/' || true
 	@echo "Review $(DISCOVER_DIR)/discovered-links.sql, then copy the lines you trust into db/seed/discovered.sql"
 
-# Re-checks only the companies the last run could not check.
+# Re-checks only the companies the last run could not check. ONLY=workable asks just that
+# system, slowly, after it refused.
 discover-retry:
 	@test -s $(DISCOVER_DIR)/retry.txt || { echo "Nothing to retry: run make discover first"; exit 1; }
-	go run ./cmd/discover -in $(DISCOVER_DIR)/retry.txt -retry-file $(DISCOVER_DIR)/retry-next.txt \
+	go run ./cmd/discover -in $(DISCOVER_DIR)/retry.txt -retry-file $(DISCOVER_DIR)/retry-next.txt $(if $(ONLY),-only $(ONLY) -rate 0.2) \
 		> $(DISCOVER_DIR)/discovered-retry.sql 2> $(DISCOVER_DIR)/discover-retry.log
 	@mv $(DISCOVER_DIR)/retry-next.txt $(DISCOVER_DIR)/retry.txt
 	@grep 'discovery finished' $(DISCOVER_DIR)/discover-retry.log
