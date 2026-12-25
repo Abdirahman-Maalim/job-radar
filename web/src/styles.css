@@ -71,15 +71,15 @@ em { font-style: normal; color: var(--green-ink); }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 3.5rem; align-items: center; padding: clamp(2.5rem, 7vw, 4.5rem) 0 clamp(3rem, 8vw, 6rem); }
 @media (max-width: 900px) { .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; } }
 .hero-copy { display: flex; flex-direction: column; gap: 1.5rem; }
-.badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.5rem; border: 1px solid #2a2a2c; border-radius: 999px; padding: 0.35rem 0.9rem; font-size: 0.875rem; color: #c9c9c9; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgb(0 200 83 / 20%); }
 .hero h1 { margin: 0; font-size: clamp(2.4rem, 6.2vw, 4.3rem); line-height: 1.02; }
 .lead { margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.25rem); line-height: 1.55; color: #bdbdbd; max-width: 36rem; }
 .lead strong { color: #fff; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-.kicker { font-size: 0.8rem; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
-.pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
-.pill { border: 1px solid #2f2f31; color: #e6e6e6; border-radius: 999px; padding: 0.35rem 0.85rem; font-size: 0.875rem; }
+.start { background: #fff; color: var(--ink); border-radius: 24px; padding: 1.4rem; display: grid; gap: 0.9rem; max-width: 36rem; }
+.start h2 { margin: 0; font-size: 1.3rem; }
+.start-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; }
+.start label { font-weight: 600; font-size: 0.95rem; }
+.start .err { margin: 0; }
+.kicker { font-size: 0.8rem; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
 
 /* Example alert */
 .alert-card { background: #fff; color: var(--ink); border-radius: 24px; padding: 1.4rem; box-shadow: 0 30px 80px rgb(0 200 83 / 18%); display: flex; flex-direction: column; gap: 0.85rem; }
@@ -106,18 +106,19 @@ em { font-style: normal; color: var(--green-ink); }
 /* Sources strip */
 .sources { border-bottom: 1px solid var(--line); }
 .sources .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem 2rem; padding: 1.6rem 0; }
-.sources .name { font-family: var(--display); font-weight: 600; font-size: 1.15rem; color: #8e8e8e; }
+.sources .name { font-family: var(--display); font-weight: 600; font-size: 1.15rem; color: var(--faint); }
 
 /* Sections */
 .section { padding: clamp(3.5rem, 8vw, 6rem) 0; }
 .section-title { margin: 0 0 0.75rem; font-size: clamp(1.9rem, 4.2vw, 2.8rem); }
 .section-lead { margin: 0 0 2.5rem; font-size: 1.1rem; color: var(--muted); max-width: 40rem; }
+.section-title + .cards3 { margin-top: 1.75rem; }
 .cards3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.25rem; }
 .tile { background: var(--soft); border-radius: var(--radius); padding: 1.75rem; display: grid; gap: 0.75rem; align-content: start; }
 .tile h3 { margin: 0; font-size: 1.35rem; }
 .tile p { margin: 0; color: var(--muted); }
 .num { width: 44px; height: 44px; border-radius: 50%; background: var(--black); color: var(--green); display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 1.2rem; }
-.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2rem; padding-bottom: clamp(3.5rem, 8vw, 6rem); }
+.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2rem; }
 .why div { border-top: 3px solid var(--black); padding-top: 1.1rem; }
 .why h3 { margin: 0 0 0.5rem; font-size: 1.2rem; }
 .why p { margin: 0; color: var(--muted); font-size: 0.95rem; }
@@ -167,6 +168,7 @@ em { font-style: normal; color: var(--green-ink); }
 .page { padding: clamp(2rem, 6vw, 4rem) 0 5rem; background: var(--soft); min-height: 60vh; }
 #signup { scroll-margin-top: 80px; }
 .signup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.signup-head h2:focus { outline: none; }
 .signup-head h2 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.3rem); }
 .progress { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0.75rem 0 1rem; }
 .progress span { height: 5px; border-radius: 999px; background: #e2e2e2; }
@@ -183,7 +185,11 @@ input[type="text"], input[type="email"], input[type="search"] {
   display: block; width: 100%; margin-top: 0.35rem; min-height: 52px; padding: 0 1rem;
   font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 1.5px solid #cfcfcf; border-radius: 12px;
 }
-input:focus { border-color: var(--black); outline: none; box-shadow: 0 0 0 3px rgb(0 200 83 / 35%); }
+select {
+  display: block; width: 100%; margin-top: 0.35rem; min-height: 52px; padding: 0 0.9rem;
+  font: inherit; font-size: 16px; font-weight: 500; color: var(--ink); background: #fff; border: 1.5px solid #8a8a8a; border-radius: 12px;
+}
+input:focus, select:focus { border-color: var(--black); outline: none; box-shadow: 0 0 0 3px rgb(0 200 83 / 35%); }
 .consent { display: flex; gap: 0.75rem; align-items: flex-start; margin: 1.4rem 0 0.25rem; font-size: 0.95rem; }
 .consent input { width: 22px; height: 22px; margin-top: 0.15rem; accent-color: var(--green-ink); flex: none; }
 .err { color: var(--red); font-size: 0.9rem; margin: 0.3rem 0 0; }
@@ -232,7 +238,8 @@ input:focus { border-color: var(--black); outline: none; box-shadow: 0 0 0 3px r
 .picker-list { padding: 0.25rem 0.1rem; }
 .pair-builder { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 860px) { .pair-builder { grid-template-columns: 1fr; } }
-.pairs { list-style: none; padding: 0; margin: 0.75rem 0 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pairs:empty { display: none; }
+.pairs { list-style: none; padding: 0; margin: 0.75rem 0 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .pair { display: inline-flex; align-items: center; gap: 0.25rem; background: var(--black); color: #fff; border-radius: 999px; padding: 0.3rem 0.4rem 0.3rem 1rem; font-weight: 600; }
 .pair-remove { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #2b2b2b; color: #fff; font-size: 1.1rem; cursor: pointer; }
 .pair-remove:hover { background: var(--red); }

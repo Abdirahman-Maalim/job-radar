@@ -24,6 +24,7 @@ export class PrefsForm {
   readonly country: Picker;
   readonly workCountries: Picker;
   private pairs: LanguagePair[] = [];
+  private started?: LanguagePair;
   private readonly cityField: HTMLElement;
   private readonly addBtn: HTMLButtonElement;
   private readonly pairsEl: HTMLElement;
@@ -118,6 +119,15 @@ export class PrefsForm {
     return this.pairs.length === 0 && f && t && f !== t ? [{ source: f, target: t }] : [...this.pairs];
   }
 
+  /** The pair picked at the top of the home page. Picking again replaces it. */
+  startWith(pair: LanguagePair): void {
+    const same = (a: LanguagePair, b: LanguagePair) => a.source === b.source && a.target === b.target;
+    const others = this.pairs.filter((p) => !same(p, pair) && !(this.started && same(p, this.started)));
+    this.pairs = [pair, ...others].slice(0, this.maxPairs);
+    this.started = pair;
+    this.renderPairs();
+  }
+
   /** Puts saved settings into the fields. */
   fill(p: Preferences): void {
     this.services.set(p.service_types);
@@ -135,8 +145,8 @@ export class PrefsForm {
 
   /** A field that's still empty in this step of the phone wizard, if any. */
   missing(step: number): [field: string, msg: string] | null {
-    if (step === 0 && this.services.values().length === 0) return ["service_types", "Pick at least one kind of work."];
-    if (step === 1 && this.languagePairs().length === 0) return ["language_pairs", "Pick the languages you work from and into."];
+    if (step === 0 && this.languagePairs().length === 0) return ["language_pairs", "Pick the languages you work from and into."];
+    if (step === 1 && this.services.values().length === 0) return ["service_types", "Pick at least one kind of work."];
     if (step === 2 && !this.country.value()) return ["country", "Pick the country you live in."];
     if (step === 2 && this.modes.values().length === 0) return ["work_modes", "Pick how you work."];
     if (step === 2 && this.types.values().length === 0) return ["work_types", "Pick the kind of work you want."];

@@ -2,30 +2,27 @@
 <section class="dark hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <span class="badge"><span class="dot"></span>Live from company careers pages and job boards</span>
-      <h1>Every language job, <em>the moment it's posted.</em></h1>
-      <p class="lead">Interpreting, translation, transcription and AI training. Pick your language pairs once. We read the careers pages of LanguageLine, Propio,
-         Welocalize, RWS and <strong>hundreds of other companies</strong>, and email you only the jobs that fit you.</p>
-      <div class="actions">
-        <a class="btn" href="#signup">Get free job alerts</a>
-        <a class="btn btn-ghost" href="#how">How it works</a>
-      </div>
-      <div>
-        <span class="kicker">Popular pairs</span>
-        <div class="pill-row">
-          <span class="pill">English → Spanish</span><span class="pill">English → Somali</span>
-          <span class="pill">English → Arabic</span><span class="pill">English → Swahili</span>
-          <span class="pill">English → Vietnamese</span>
-          <span class="pill">English ↔ ASL</span><span class="pill">French → English</span>
+      <h1>Every language job, <em>in one inbox.</em></h1>
+      <p class="lead">Interpreting, translation, transcription and AI training. We read the careers pages of
+         <strong>over 100 companies</strong> every hour and email you only the jobs that fit.</p>
+      {{/* Fills in the languages of the sign-up form below; home.ts adds the full language list. */}}
+      <form class="start" id="start" novalidate>
+        <h2>Your working languages</h2>
+        <div class="start-pair">
+          <label>From <select id="start-from"><option value="en">English</option></select></label>
+          <label>Into <select id="start-into"><option value="">Choose a language</option></select></label>
         </div>
-      </div>
+        <p class="err" id="start-error" role="alert"></p>
+        <button type="submit" class="btn btn-block">Get free job alerts</button>
+        <span class="hint">Free. No account or password. Stop any time.</span>
+      </form>
     </div>
     <aside class="alert-card" aria-label="Example alert">
       <div class="alert-head">
         <div><span class="kicker">Example alert</span><h2>3 new jobs in your languages</h2></div>
         <span class="tag-instant">Instant</span>
       </div>
-      <div class="job"><b>Spanish Medical Interpreter</b><span>Example: LanguageLine · Remote, US</span>
+      <div class="job"><b>Spanish Medical Interpreter</b><span>Example: Propio · Remote, US</span>
         <div class="job-foot"><em>Interpreting · Freelance · posted today</em><strong>Apply on their site →</strong></div></div>
       <div class="job"><b>English–Vietnamese Translator</b><span>Example: RWS · Remote, worldwide</span>
         <div class="job-foot"><em>Translation · Freelance · posted today</em><strong>Apply on their site →</strong></div></div>
@@ -39,27 +36,81 @@
 <section class="sources" aria-label="Where the jobs come from">
   <div class="wrap">
     <span class="kicker">Jobs from</span>
-    <span class="name">LanguageLine</span><span class="name">Propio</span><span class="name">Welocalize</span>
-    <span class="name">RWS</span><span class="name">TransPerfect</span><span class="name">Lilt</span>
-    <span class="name">Jooble</span><span class="name">Adzuna</span><span class="name">+ hundreds more</span>
+    <span class="name">Propio</span><span class="name">Welocalize</span><span class="name">RWS</span>
+    <span class="name">TransPerfect</span><span class="name">Lilt</span><span class="name">Acolad</span>
+    <span class="name">+ many more</span>
   </div>
 </section>
 
 <section id="how" class="wrap section">
   <h2 class="section-title">Set it up once. <em>We do the searching.</em></h2>
-  <p class="section-lead">Two minutes to sign up. After that, the jobs come to you.</p>
   <div class="cards3">
     <div class="tile"><span class="num">1</span><h3>Pick your languages</h3>
-      <p>Your language pairs, the work you do, and where you can work. Sign languages included.</p></div>
-    <div class="tile"><span class="num">2</span><h3>We watch hundreds of companies</h3>
-      <p>Their own careers pages and trusted job boards, checked every few minutes, day and night.</p></div>
+      <p>Two minutes. Sign languages included.</p></div>
+    <div class="tile"><span class="num">2</span><h3>We check every hour</h3>
+      <p>The companies' own careers pages, day and night.</p></div>
     <div class="tile"><span class="num">3</span><h3>You apply directly</h3>
-      <p>Each alert links to the employer's own job page. <em>No middleman, no fees.</em></p></div>
+      <p>On the employer's own site. <em>No middleman, no fees.</em></p></div>
   </div>
 </section>
 
-<section class="wrap why" aria-label="Why {{.Site.Name}}">
-  <div><h3>From the source first</h3><p>Companies' own careers pages first, plus Jooble and Adzuna, with duplicates removed.</p></div>
+<section id="signup" class="page">
+  <div class="wrap narrow">
+    <div class="card">
+      <form id="signup-form" novalidate>
+        <div class="signup-head"><h2 id="signup-title" tabindex="-1">Get your free alerts</h2><span class="step-count" id="step-count" aria-live="polite"></span></div>
+        <div class="progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+        {{template "prefs-fields" .}}
+
+        <fieldset class="step" data-step="4">
+          <h3 class="step-title">Where should we send your jobs?</h3>
+          <label class="field">Your name <input type="text" name="name" maxlength="100" required autocomplete="name"></label>
+          <p class="err" data-error="name"></p>
+          <label class="field">Email <input type="email" name="email" maxlength="254" required autocomplete="email" inputmode="email"></label>
+          <p class="err" data-error="email"></p>
+          <span class="label" id="freq-label">How often?</span>
+          <div class="chips" data-chips="alert_frequency" role="group" aria-labelledby="freq-label">
+            <button type="button" class="chip" data-value="instant" aria-pressed="true">As jobs appear</button>
+            <button type="button" class="chip" data-value="daily" aria-pressed="false">Once a day</button>
+            <button type="button" class="chip" data-value="weekly" aria-pressed="false">Once a week</button>
+          </div>
+          <p class="err" data-error="alert_frequency"></p>
+          {{if .Site.Billing}}
+          <span class="label" id="plan-label">Plan</span>
+          <div class="chips chips-plan" data-chips="plan" role="group" aria-labelledby="plan-label">
+            <button type="button" class="chip" data-value="free" aria-pressed="true">Free<small>{{.Price.Free}}</small></button>
+            <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>{{.Price.Month}}</small></button>
+            <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>{{.Price.Year}}</small></button>
+          </div>
+          <p class="hint">{{if .Kenya}}Pay with M-Pesa{{else}}Pay by card{{end}} right after confirming your email.
+             Start with {{.Site.FreePairs}} pairs; add up to {{.Site.PaidPairs}} once you've upgraded.</p>
+          {{end}}
+          <label class="consent"><input type="checkbox" name="consent" required>
+            <span>I agree that {{.Site.Name}} stores these details to email me job alerts, as described in the
+            <a href="/privacy">privacy notice</a>. I can delete them any time.</span></label>
+          <p class="err" data-error="consent"></p>
+        </fieldset>
+
+        <p class="err err-form" id="form-error" role="alert"></p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline back" id="back">Back</button>
+          <button type="button" class="btn next" id="next">Continue</button>
+          <button type="submit" class="btn submit" id="submit">Send me a confirmation email</button>
+        </div>
+      </form>
+      <div id="signup-done" class="notice" hidden role="status" tabindex="-1">
+        <h3>Check your email</h3>
+        <p>We sent you a confirmation link. <em>Your alerts start the moment you open it.</em>
+           Nothing arrived? Check your spam folder.</p>
+        <p id="done-pay" hidden>After confirming, you'll pay with {{if .Kenya}}<strong>M-Pesa</strong>{{else}}<strong>your card</strong>{{end}} and go instant straight away.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section why" aria-label="Why {{.Site.Name}}">
+  <div><h3>From the source</h3><p>Companies' own careers pages, with duplicates removed.</p></div>
   <div><h3>Every language pair</h3><p>From Spanish to Somali, Tigrinya to Tagalog, plus ASL and BSL.</p></div>
   <div><h3>Only jobs you can take</h3><p>Remote jobs open to your country; on-site jobs in your city.</p></div>
   <div><h3>Your data stays yours</h3><p>No ads, no tracking. Delete your account in one click.</p></div>
@@ -111,61 +162,6 @@
   </div>
 </section>
 
-<section id="signup" class="page">
-  <div class="wrap narrow">
-    <div class="card">
-      <form id="signup-form" novalidate>
-        <div class="signup-head"><h2>Get job alerts</h2><span class="step-count" id="step-count" aria-live="polite"></span></div>
-        <div class="progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-
-        {{template "prefs-fields" .}}
-
-        <fieldset class="step" data-step="4">
-          <h3 class="step-title">Where should we send your jobs?</h3>
-          <label class="field">Your name <input type="text" name="name" maxlength="100" required autocomplete="name"></label>
-          <p class="err" data-error="name"></p>
-          <label class="field">Email <input type="email" name="email" maxlength="254" required autocomplete="email" inputmode="email"></label>
-          <p class="err" data-error="email"></p>
-          <span class="label" id="freq-label">How often?</span>
-          <div class="chips" data-chips="alert_frequency" role="group" aria-labelledby="freq-label">
-            <button type="button" class="chip" data-value="instant" aria-pressed="true">As jobs appear</button>
-            <button type="button" class="chip" data-value="daily" aria-pressed="false">Once a day</button>
-            <button type="button" class="chip" data-value="weekly" aria-pressed="false">Once a week</button>
-          </div>
-          <p class="err" data-error="alert_frequency"></p>
-          {{if .Site.Billing}}
-          <span class="label" id="plan-label">Plan</span>
-          <div class="chips chips-plan" data-chips="plan" role="group" aria-labelledby="plan-label">
-            <button type="button" class="chip" data-value="free" aria-pressed="true">Free<small>{{.Price.Free}}</small></button>
-            <button type="button" class="chip" data-value="month" aria-pressed="false">Monthly<small>{{.Price.Month}}</small></button>
-            <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>{{.Price.Year}}</small></button>
-          </div>
-          <p class="hint">{{if .Kenya}}Pay with M-Pesa{{else}}Pay by card{{end}} right after confirming your email.
-             Start with {{.Site.FreePairs}} pairs; add up to {{.Site.PaidPairs}} once you've upgraded.</p>
-          {{end}}
-          <label class="consent"><input type="checkbox" name="consent" required>
-            <span>I agree that {{.Site.Name}} stores these details to email me job alerts, as described in the
-            <a href="/privacy">privacy notice</a>. I can delete them any time.</span></label>
-          <p class="err" data-error="consent"></p>
-        </fieldset>
-
-        <p class="err err-form" id="form-error" role="alert"></p>
-        <div class="form-actions">
-          <button type="button" class="btn btn-outline back" id="back">Back</button>
-          <button type="button" class="btn next" id="next">Continue</button>
-          <button type="submit" class="btn submit" id="submit">Send me a confirmation email</button>
-        </div>
-      </form>
-      <div id="signup-done" class="notice" hidden role="status" tabindex="-1">
-        <h3>Check your email</h3>
-        <p>We sent you a confirmation link. <em>Your alerts start the moment you open it.</em>
-           Nothing arrived? Check your spam folder.</p>
-        <p id="done-pay" hidden>After confirming, you'll pay with {{if .Kenya}}<strong>M-Pesa</strong>{{else}}<strong>your card</strong>{{end}} and go instant straight away.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section id="faq" class="wrap section">
   <h2 class="section-title">Questions</h2>
   <div class="faq">
@@ -176,7 +172,7 @@
     {{else}}
     <details><summary>How do I pay?</summary><p>By card (Visa, Mastercard or American Express), in US dollars, monthly or yearly. It renews automatically and you can cancel any time from your alert settings.</p></details>
     {{end}}
-    <details><summary>Which companies do you watch?</summary><p>Hundreds: language companies such as LanguageLine, Propio, Welocalize and RWS on their own careers pages, plus interpreting and translation jobs from job boards like Jooble and Adzuna.</p></details>
+    <details><summary>Which companies do you watch?</summary><p>Over 100 today, including Propio, Welocalize, RWS, TransPerfect and Lilt. We read their own careers pages every hour, and add more companies as we find them.</p></details>
   </div>
 </section>
 
