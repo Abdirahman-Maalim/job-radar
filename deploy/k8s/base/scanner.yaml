@@ -31,6 +31,8 @@ spec:
               envFrom:
                 - configMapRef: { name: config }
               env:
+                # Go frees memory harder from here, below the 512Mi limit that gets the scan killed.
+                - { name: GOMEMLIMIT, value: 400MiB }
                 - name: DB_PASSWORD
                   valueFrom:
                     secretKeyRef: { name: db-scanner-password, key: password }
