@@ -34,6 +34,8 @@ var (
 	// expected JSON or XML, such as a marketing page that an unknown subdomain redirects
 	// to. Discovery treats it as "no board here"; for a known company it is an error.
 	ErrUnexpectedBody = errors.New("response is not the expected JSON or XML")
+	// ErrTooLarge means a real answer passed MaxBody: the board exists, but wasn't read.
+	ErrTooLarge = errors.New("response is larger than the limit")
 	// ErrBotCheck means the site answered with a bot check (Cloudflare's
 	// "cf-mitigated: challenge") that only a real browser can pass. job-radar identifies
 	// itself honestly and doesn't get around such checks, so it never retries them.
@@ -109,7 +111,7 @@ func newClient(allowPrivate bool) *Client {
 		// The standard bot format, which still names job-radar. A URL in the agent made
 		// Workday answer 429 (tested), so it is left out.
 		UserAgent: "Mozilla/5.0 (compatible; job-radar/1.0)",
-		MaxBody:   10 << 20, // 10 MB
+		MaxBody:   32 << 20, // TransPerfect's whole board is 11 MB
 		Attempts:  3,
 		Backoff:   2 * time.Second,
 	}
@@ -229,7 +231,11 @@ func (c *Client) once(ctx context.Context, method, rawURL string, body []byte, d
 	case resp.StatusCode != http.StatusOK:
 		return false, &StatusError{Code: resp.StatusCode}
 	}
-	if err := decode(io.LimitReader(resp.Body, c.MaxBody), dst); err != nil {
+	limited := &io.LimitedReader{R: resp.Body, N: c.MaxBody + 1}
+	if err := decode(limited, dst); err != nil {
+		if limited.N <= 0 {
+			return false, fmt.Errorf("%w (%d MB)", ErrTooLarge, c.MaxBody>>20)
+		}
 		return false, fmt.Errorf("%w: %v", ErrUnexpectedBody, err)
 	}
 	return false, nil
