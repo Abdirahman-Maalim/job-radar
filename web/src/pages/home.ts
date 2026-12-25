@@ -2,6 +2,7 @@ import { api } from "../lib/api";
 import { ChipGroup } from "../lib/chips";
 import { loadChoice, saveChoice } from "../lib/choice";
 import { clearErrors, mainData, showErrors } from "../lib/form";
+import { LANGUAGES } from "../lib/languages";
 import { PrefsForm } from "../lib/prefs";
 import type { Interval, PayMethod } from "../lib/types";
 
@@ -50,6 +51,32 @@ function setUpPlans(): void {
   });
 }
 
+/** The two language lists at the top: they fill in the sign-up form and lead to it. */
+function setUpStart(prefs: PrefsForm, onStart: () => void): void {
+  const from = el<HTMLSelectElement>("start-from");
+  const into = el<HTMLSelectElement>("start-into");
+  const error = el("start-error");
+  const options = () => LANGUAGES.map(([code, name]) => new Option(name, code));
+  const chosen = [from.value, into.value]; // the browser may have restored a choice
+  from.replaceChildren(...options());
+  into.replaceChildren(into.options[0], ...options());
+  [from.value, into.value] = chosen;
+  el<HTMLFormElement>("start").addEventListener("submit", (e) => {
+    e.preventDefault();
+    error.textContent = !into.value
+      ? "Choose the language you work into."
+      : from.value === into.value
+        ? "Choose two different languages."
+        : "";
+    if (error.textContent) {
+      into.focus();
+      return;
+    }
+    prefs.startWith({ source: from.value, target: into.value });
+    onStart();
+  });
+}
+
 function setUpSignup(form: HTMLFormElement): void {
   const prefs = new PrefsForm(form, Number(mainData("freePairs")) || 2);
   const planEl = form.querySelector<HTMLElement>('[data-chips="plan"]');
@@ -85,6 +112,11 @@ function setUpSignup(form: HTMLFormElement): void {
   };
   narrow.addEventListener("change", () => show(current, false));
   show(0, false);
+  setUpStart(prefs, () => {
+    show(0, false);
+    el("signup").scrollIntoView({ behavior: "smooth" });
+    el("signup-title").focus({ preventScroll: true });
+  });
 
   const errorBox = el("form-error");
   next.addEventListener("click", () => {

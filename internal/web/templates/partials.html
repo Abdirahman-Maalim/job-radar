@@ -2,6 +2,17 @@
      so both always offer the same choices. Each fieldset is a step of the phone wizard. */}}
 {{define "prefs-fields"}}
         <fieldset class="step" data-step="1">
+          <h3 class="step-title">Your languages <span class="hint" id="pairs-hint"></span></h3>
+          <ul class="pairs" id="pairs" aria-live="polite"></ul>
+          <div class="pair-builder">
+            <div class="picker" id="from-picker" data-label="I work from"></div>
+            <div class="picker" id="to-picker" data-label="Into"></div>
+          </div>
+          <button type="button" class="btn btn-outline btn-small" id="add-pair" disabled>Add this pair</button>
+          <p class="err" data-error="language_pairs"></p>
+        </fieldset>
+
+        <fieldset class="step" data-step="2">
           <h3 class="step-title">What work do you do?</h3>
           <p class="hint">Pick all that fit. You can change this later.</p>
           <div class="chips" data-chips="service_types" data-multi role="group" aria-label="Work you do">
@@ -11,17 +22,6 @@
             <button type="button" class="chip" data-value="ai_training" aria-pressed="false">AI training &amp; rating</button>
           </div>
           <p class="err" data-error="service_types"></p>
-        </fieldset>
-
-        <fieldset class="step" data-step="2">
-          <h3 class="step-title">Your languages <span class="hint" id="pairs-hint"></span></h3>
-          <div class="pair-builder">
-            <div class="picker" id="from-picker" data-label="I work from"></div>
-            <div class="picker" id="to-picker" data-label="Into"></div>
-          </div>
-          <button type="button" class="btn btn-outline btn-small" id="add-pair" disabled>Add this pair</button>
-          <ul class="pairs" id="pairs" aria-live="polite"></ul>
-          <p class="err" data-error="language_pairs"></p>
         </fieldset>
 
         <fieldset class="step" data-step="3">
