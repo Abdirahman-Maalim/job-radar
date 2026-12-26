@@ -46,10 +46,10 @@ func NewJobPages(site Site) (*JobPages, error) { return newJobPages(site, files)
 func newJobPages(site Site, fsys fs.FS) (*JobPages, error) {
 	p := &JobPages{site: site}
 	var err error
-	if p.index, err = template.ParseFS(fsys, "templates/base.html", "templates/jobs.html"); err != nil {
+	if p.index, err = parsePage(fsys, "templates/jobs.html"); err != nil {
 		return nil, fmt.Errorf("web: parse jobs: %w", err)
 	}
-	if p.lang, err = template.ParseFS(fsys, "templates/base.html", "templates/jobs-language.html"); err != nil {
+	if p.lang, err = parsePage(fsys, "templates/jobs-language.html"); err != nil {
 		return nil, fmt.Errorf("web: parse jobs-language: %w", err)
 	}
 	return p, nil
