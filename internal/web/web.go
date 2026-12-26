@@ -10,6 +10,7 @@ package web
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"html/template"
@@ -125,7 +126,7 @@ func newHandler(site Site, fsys fs.FS) (*Handler, error) {
 		}
 	}
 	for route, p := range pages {
-		t, err := template.ParseFS(fsys, "templates/base.html", "templates/partials.html", "templates/"+p.file+".html")
+		t, err := parsePage(fsys, "templates/partials.html", "templates/"+p.file+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: parse %s: %w", p.file, err)
 		}
@@ -143,6 +144,22 @@ func newHandler(site Site, fsys fs.FS) (*Handler, error) {
 		}
 	}
 	return h, nil
+}
+
+// version changes whenever the file's content does.
+func version(b []byte) string {
+	return fmt.Sprintf("%x", sha256.Sum256(b))[:12]
+}
+
+// parsePage gives templates {{asset "name"}}: the file's address with its version, so a
+// browser never runs a script or style it kept from an older release on a newer page.
+func parsePage(fsys fs.FS, files ...string) (*template.Template, error) {
+	asset := func(name string) (string, error) {
+		b, err := fs.ReadFile(fsys, "assets/"+name)
+		return "/assets/" + name + "?v=" + version(b), err
+	}
+	return template.New("base.html").Funcs(template.FuncMap{"asset": asset}).
+		ParseFS(fsys, append([]string{"templates/base.html"}, files...)...)
 }
 
 // Register adds the page and asset routes. "/{$}" is the home page only, so unknown
@@ -196,10 +213,12 @@ func (h *Handler) asset(w http.ResponseWriter, r *http.Request) {
 	hd := w.Header()
 	hd.Set("Content-Security-Policy", PageCSP)
 	hd.Set("Content-Type", ctype)
-	if path.Ext(name) == ".woff2" {
-		hd.Set("Cache-Control", "public, max-age=31536000, immutable") // names carry a content hash
+	// Kept for a year only when the address names this exact content. During a release a new
+	// page can reach an old pod: that answer must not be kept.
+	if path.Ext(name) == ".woff2" || r.URL.Query().Get("v") == version(body) { // font names carry a hash
+		hd.Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
-		hd.Set("Cache-Control", "public, max-age=3600")
+		hd.Set("Cache-Control", "no-cache")
 	}
 	_, _ = w.Write(body)
 }

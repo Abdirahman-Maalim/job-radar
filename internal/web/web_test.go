@@ -156,6 +156,24 @@ func TestOnlyKnownFilesAreServed(t *testing.T) {
 	}
 }
 
+// A new page must never run with a script or style the browser kept from an older release.
+func TestAssetsAreVersioned(t *testing.T) {
+	mux := serve(t, Site{Name: "TJ"})
+	home := get(mux, "/").Body.String()
+	for _, name := range []string{"site.css", "icon.svg", "home.js"} {
+		url := "/assets/" + name + "?v=" + version([]byte("/* "+name+" */"))
+		if !strings.Contains(home, `"`+url+`"`) || strings.Contains(home, "/assets/"+name+`"`) {
+			t.Errorf("home page: want %s with its version only", name)
+		}
+		for path, want := range map[string]string{
+			url: "public, max-age=31536000, immutable", "/assets/" + name: "no-cache", "/assets/" + name + "?v=older": "no-cache"} {
+			if got := get(mux, path).Header().Get("Cache-Control"); got != want {
+				t.Errorf("%s: Cache-Control = %q, want %q", path, got, want)
+			}
+		}
+	}
+}
+
 func TestMissingBuildStopsStartup(t *testing.T) {
 	if _, err := newHandler(Site{Name: "TJ"}, testFS(t, "home.js")); err == nil ||
 		!strings.Contains(err.Error(), "make web") {
