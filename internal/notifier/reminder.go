@@ -91,7 +91,7 @@ func (n *Notifier) reminderMessage(r reminder) mail.Message {
 		how = "with M-Pesa"
 	}
 	body := fmt.Sprintf("Your instant job alerts end on %s.\n\n"+
-		"After that you'll move to the free plan: new jobs arrive after a short delay, for up to %d language pairs.\n"+
+		"After that you'll move to the free plan: new jobs arrive after a short delay, for %d language pair.\n"+
 		"To keep getting jobs the moment they're posted, add more time %s:\n\n%s\n\n"+
 		"Nothing is charged unless you pay again. If you'd rather stay free, you don't need to do anything.\n\n"+
 		"Unsubscribe: %s\n", until, plan.FreeLanguagePairs, how, manageURL, unsubURL)

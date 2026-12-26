@@ -102,11 +102,11 @@ function showPlan(p: Preferences): void {
   if (mainData("billing") !== "on" || !document.getElementById("plan-box")) return;
   const text = el("plan-text");
   const until = p.paid_until ? new Date(p.paid_until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
-  const freePairs = Number(mainData("freePairs")) || 2;
+  const freePairs = Number(mainData("freePairs")) || 1;
   const paidPairs = Number(mainData("paidPairs")) || 6;
   const renewing = p.plan === "paid" && !p.upgrade_available;
   if (p.plan === "free") {
-    text.textContent = `Free: up to ${freePairs} language pairs, with new jobs after a short delay.`;
+    text.textContent = `Free: ${freePairs} language pair${freePairs === 1 ? "" : "s"}, with new jobs after a short delay.`;
   } else if (renewing) {
     text.textContent = `Paid, instant alerts and up to ${paidPairs} language pairs. Your card renews on ${until}.`;
   } else {

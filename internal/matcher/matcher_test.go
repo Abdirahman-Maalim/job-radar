@@ -184,8 +184,8 @@ func TestPlansDecideDelayAndLanguagePairs(t *testing.T) {
 	owner, pool := testPools(t)
 	free := user(t, owner, "free", false)
 	paid := user(t, owner, "paid", true)
-	first := job(t, owner, "zza") // the users' first pair
-	third := job(t, owner, "zzc") // their third pair: beyond the free plan's two
+	first := job(t, owner, "zza")  // the users' first pair
+	second := job(t, owner, "zzb") // their second pair: beyond the free plan's one
 
 	const delay = 12 * time.Hour
 	if _, err := New(pool, delay).Run(context.Background()); err != nil {
@@ -209,12 +209,12 @@ func TestPlansDecideDelayAndLanguagePairs(t *testing.T) {
 	}
 
 	want := map[string]time.Duration{
-		free + ":" + first: delay, // free: matched, after the delay
-		paid + ":" + first: 0,     // paid: at once
-		paid + ":" + third: 0,     // paid: the third pair counts
+		free + ":" + first:  delay, // free: matched, after the delay
+		paid + ":" + first:  0,     // paid: at once
+		paid + ":" + second: 0,     // paid: the second pair counts
 	}
 	if len(got) != len(want) {
-		t.Fatalf("matches = %v, want %v (a free user's third pair must not match)", got, want)
+		t.Fatalf("matches = %v, want %v (a free user's second pair must not match)", got, want)
 	}
 	for k, d := range want {
 		if g, ok := got[k]; !ok || g < d-time.Second || g > d+time.Second {

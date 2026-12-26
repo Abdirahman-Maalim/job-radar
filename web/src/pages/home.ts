@@ -80,7 +80,7 @@ function setUpStart(prefs: PrefsForm, onStart: () => void): void {
 }
 
 function setUpSignup(form: HTMLFormElement): void {
-  const prefs = new PrefsForm(form, Number(mainData("freePairs")) || 2);
+  const prefs = new PrefsForm(form, Number(mainData("freePairs")) || 1);
   const planEl = form.querySelector<HTMLElement>('[data-chips="plan"]');
   const plan = planEl ? new ChipGroup<"free" | Interval>(planEl) : undefined;
   const saved = loadChoice();

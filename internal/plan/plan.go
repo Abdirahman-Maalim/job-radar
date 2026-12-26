@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	FreeLanguagePairs = 2
+	FreeLanguagePairs = 1
 	PaidLanguagePairs = 6
 )
 

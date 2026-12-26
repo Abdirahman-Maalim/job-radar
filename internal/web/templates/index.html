@@ -90,7 +90,7 @@
             <button type="button" class="chip" data-value="year" aria-pressed="false">Yearly<small>{{.Price.Year}}</small></button>
           </div>
           <p class="hint">{{if .Kenya}}Pay with M-Pesa{{else}}Pay by card{{end}} right after confirming your email.
-             Start with {{.Site.FreePairs}} pairs; add up to {{.Site.PaidPairs}} once you've upgraded.</p>
+             Start with {{.Site.FreePairs}} pair{{if ne .Site.FreePairs 1}}s{{end}}; add up to {{.Site.PaidPairs}} once you've upgraded.</p>
           {{end}}
           <label class="consent"><input type="checkbox" name="consent" required>
             <span>I agree that {{.Site.Name}} stores these details to email me job alerts, as described in the
@@ -135,7 +135,7 @@
       <div class="plan">
         <span class="plan-name">Free</span>
         <span class="price">{{.Price.Free}}</span>
-        <ul class="ticks"><li>{{.Site.FreePairs}} language pairs</li><li>New jobs after a short delay</li><li>Instant, daily or weekly emails</li></ul>
+        <ul class="ticks"><li>{{.Site.FreePairs}} language pair{{if ne .Site.FreePairs 1}}s{{end}}</li><li>New jobs after a short delay</li><li>Instant, daily or weekly emails</li></ul>
         <a class="btn btn-outline" href="#signup">Start free</a>
       </div>
       <div class="plan plan-paid on-dark">
@@ -171,7 +171,7 @@
 <section id="faq" class="wrap section">
   <h2 class="section-title">Questions</h2>
   <div class="faq">
-    <details><summary>Is it really free?</summary><p>Yes. The free plan covers {{.Site.FreePairs}} language pairs with a short delay on new jobs. Paid sends them the moment we find them and covers up to {{.Site.PaidPairs}} pairs.</p></details>
+    <details><summary>Is it really free?</summary><p>Yes. The free plan covers {{.Site.FreePairs}} language pair{{if ne .Site.FreePairs 1}}s{{end}} with a short delay on new jobs. Paid sends them the moment we find them and covers up to {{.Site.PaidPairs}} pairs.</p></details>
     <details><summary>Do you charge to apply?</summary><p>Never. You apply on the employer's own site. Nobody legitimate asks for money to apply for a job.</p></details>
     {{if .Kenya}}
     <details><summary>Can I pay with M-Pesa?</summary><p>Yes, for a month or a year at a time. It doesn't renew by itself: we email you before it runs out.</p></details>

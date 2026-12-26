@@ -100,7 +100,7 @@ export class PrefsForm {
 
   private renderPairs(): void {
     const { from, into, pairs, maxPairs } = this;
-    el(this.form, "pairs-hint").textContent = `${pairs.length} of ${maxPairs}`;
+    el(this.form, "pairs-hint").textContent = maxPairs === 1 ? "1 on the free plan" : `${pairs.length} of ${maxPairs}`;
     const same = from.value() !== "" && from.value() === into.value();
     const dup = pairs.some((p) => p.source === from.value() && p.target === into.value());
     const full = pairs.length >= maxPairs;
