@@ -238,17 +238,17 @@ func TestPlanLimitsLanguagePairs(t *testing.T) {
 	_, id := activeUser(t, owner, app)
 	h := newHandler(app, make(chanMailer, 1))
 	tok := Sign(secret, id, time.Now().Add(time.Hour))
-	three := `{"name":"Tester","service_types":["interpreting"],"work_types":["freelance"],"work_modes":["remote"],
+	two := `{"name":"Tester","service_types":["interpreting"],"work_types":["freelance"],"work_modes":["remote"],
 		"country":"KE","alert_frequency":"instant","consent":true,
-		"language_pairs":[{"source":"en","target":"so"},{"source":"en","target":"ar"},{"source":"en","target":"sw"}]}`
+		"language_pairs":[{"source":"en","target":"so"},{"source":"en","target":"ar"}]}`
 
 	var p Preferences
 	_ = json.Unmarshal(call(h.Get, "GET", tok, "").Body.Bytes(), &p)
-	if p.Plan != "free" || p.MaxLanguagePairs != 2 || p.PaidUntil != nil {
+	if p.Plan != "free" || p.MaxLanguagePairs != 1 || p.PaidUntil != nil {
 		t.Fatalf("new user: %+v", p)
 	}
-	if rec := call(h.Update, "PUT", tok, three); rec.Code != http.StatusBadRequest {
-		t.Fatalf("3 pairs on the free plan: %d %s", rec.Code, rec.Body)
+	if rec := call(h.Update, "PUT", tok, two); rec.Code != http.StatusBadRequest {
+		t.Fatalf("2 pairs on the free plan: %d %s", rec.Code, rec.Body)
 	}
 
 	// Paid: only a subscription row (written by the payment webhook) makes a user paid.
@@ -261,11 +261,11 @@ func TestPlanLimitsLanguagePairs(t *testing.T) {
 	if p.Plan != "paid" || p.MaxLanguagePairs != 6 || p.PaidUntil == nil {
 		t.Fatalf("paid user: %+v", p)
 	}
-	if rec := call(h.Update, "PUT", tok, three); rec.Code != http.StatusOK {
-		t.Fatalf("3 pairs on the paid plan: %d %s", rec.Code, rec.Body)
+	if rec := call(h.Update, "PUT", tok, two); rec.Code != http.StatusOK {
+		t.Fatalf("2 pairs on the paid plan: %d %s", rec.Code, rec.Body)
 	}
 	// A request can't make itself paid: "plan" in the body is unknown and refused.
-	if rec := call(h.Update, "PUT", tok, strings.Replace(three, `"name"`, `"plan":"paid","name"`, 1)); rec.Code != http.StatusBadRequest {
+	if rec := call(h.Update, "PUT", tok, strings.Replace(two, `"name"`, `"plan":"paid","name"`, 1)); rec.Code != http.StatusBadRequest {
 		t.Fatalf("plan in the body: %d %s", rec.Code, rec.Body)
 	}
 }

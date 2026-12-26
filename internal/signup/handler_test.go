@@ -29,16 +29,16 @@ func TestConfirmationBodyListsWhatTheLinkTurnsOn(t *testing.T) {
 	}
 }
 
-func TestSignupAllowsTwoPairsOnTheFreePlan(t *testing.T) {
+func TestSignupAllowsOnePairOnTheFreePlan(t *testing.T) {
 	h := &Handler{} // the limit is checked before anything is stored
 	body := `{"name":"T","email":"t@example.com","service_types":["interpreting"],
-		"language_pairs":[{"source":"en","target":"so"},{"source":"en","target":"ar"},{"source":"en","target":"sw"}],
+		"language_pairs":[{"source":"en","target":"so"},{"source":"en","target":"ar"}],
 		"work_types":["freelance"],"work_modes":["remote"],"country":"KE","consent":true}`
 	req := httptest.NewRequest(http.MethodPost, "/api/signup", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	h.Signup(rec, req)
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "free plan includes up to 2") {
-		t.Fatalf("3 pairs on sign-up: %d %s", rec.Code, rec.Body)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "free plan includes 1 language pair") {
+		t.Fatalf("2 pairs on sign-up: %d %s", rec.Code, rec.Body)
 	}
 }

@@ -34,7 +34,7 @@ type Handler struct {
 }
 
 // FreePairsMessage explains the free plan's language-pair limit.
-var FreePairsMessage = fmt.Sprintf("the free plan includes up to %d language pairs; upgrade for up to %d",
+var FreePairsMessage = fmt.Sprintf("the free plan includes %d language pair; upgrade for up to %d",
 	plan.FreeLanguagePairs, plan.PaidLanguagePairs)
 
 func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {

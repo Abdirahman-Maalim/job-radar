@@ -8,7 +8,7 @@ jobs that fit your languages, type of work and work mode, and emails them to you
 
 | Plan | Price | Language pairs | New jobs arrive |
 |------|-------|----------------|-----------------|
-| Free | $0 | up to 2 | after a delay (`FREE_DELIVERY_DELAY`, 12h in production) |
+| Free | $0 | 1 | after a delay (`FREE_DELIVERY_DELAY`, 12h in production) |
 | Paid | $5/month or $53/year; in Kenya KES 650 or KES 6,900 | up to 6 | at once |
 
 A user is on the paid plan while a row in `subscriptions` has `paid_until` in the future.
