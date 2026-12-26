@@ -1,3 +1,5 @@
+import { LANGUAGES } from "./languages";
+
 export interface Option {
   value: string;
   label: string;
@@ -90,9 +92,7 @@ export class Picker {
     const q = this.input.value.trim().toLowerCase();
     let shown: Option[];
     if (q) {
-      const starts = this.cfg.options.filter((o) => o.label.toLowerCase().startsWith(q) || o.value.toLowerCase() === q);
-      const contains = this.cfg.options.filter((o) => !starts.includes(o) && o.label.toLowerCase().includes(q));
-      shown = [...starts, ...contains];
+      shown = matching(this.cfg.options, q);
     } else {
       shown = this.cfg.popular.map((v) => this.byValue.get(v)).filter((o): o is Option => o !== undefined);
     }
@@ -140,6 +140,18 @@ export class Picker {
   focus(): void {
     this.input.focus();
   }
+}
+
+/** The options that fit the typed text: names that start with it first. No text: all of them. */
+export function matching(options: readonly Option[], text: string): Option[] {
+  const q = text.trim().toLowerCase();
+  const starts = options.filter((o) => o.label.toLowerCase().startsWith(q) || o.value.toLowerCase() === q);
+  return [...starts, ...options.filter((o) => !starts.includes(o) && o.label.toLowerCase().includes(q))];
+}
+
+/** Every language, A to Z. */
+export function languageOptions(): Option[] {
+  return LANGUAGES.map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "en"));
 }
 
 /** Option lists built from the static data, with names from the browser. */

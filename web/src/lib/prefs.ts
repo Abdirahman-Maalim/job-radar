@@ -1,7 +1,7 @@
 import { ChipGroup } from "./chips";
 import { COUNTRY_CODES, POPULAR_COUNTRIES } from "./countries";
 import { LANGUAGES } from "./languages";
-import { countryOptions, Picker, type Option } from "./picker";
+import { countryOptions, languageOptions, Picker } from "./picker";
 import type { Frequency, LanguagePair, Preferences, ServiceType, SignupRequest, WorkMode, WorkType } from "./types";
 
 function el<T extends HTMLElement = HTMLElement>(root: ParentNode, id: string): T {
@@ -26,7 +26,10 @@ export class PrefsForm {
   private pairs: LanguagePair[] = [];
   private started?: LanguagePair;
   private readonly cityField: HTMLElement;
+  private readonly builder: HTMLElement;
   private readonly addBtn: HTMLButtonElement;
+  private readonly moreBtn: HTMLButtonElement;
+  private adding = false;
   private readonly pairsEl: HTMLElement;
   private readonly names = new Map(LANGUAGES.map(([c, n]) => [c, n]));
 
@@ -39,19 +42,24 @@ export class PrefsForm {
     this.types = ChipGroup.find(form, "work_types");
     this.frequency = ChipGroup.find(form, "alert_frequency");
 
-    const langs: Option[] = LANGUAGES.map(([value, label]) => ({ value, label }));
+    const langs = languageOptions();
     const popular = LANGUAGES.slice(0, 8).map(([c]) => c);
     this.from = new Picker(el(form, "from-picker"), { options: langs, popular, multi: false, placeholder: "Search languages" });
     this.into = new Picker(el(form, "to-picker"), { options: langs, popular, multi: false, placeholder: "Search languages" });
+    this.builder = el(form, "pair-builder");
     this.addBtn = el<HTMLButtonElement>(form, "add-pair");
+    this.moreBtn = el<HTMLButtonElement>(form, "more-pairs");
     this.pairsEl = el(form, "pairs");
     this.from.onChange(() => this.renderPairs());
     this.into.onChange(() => this.renderPairs());
     this.addBtn.addEventListener("click", () => {
       this.pairs = [...this.pairs, { source: this.from.value(), target: this.into.value() }];
-      this.from.clear();
-      this.into.clear();
+      this.closeBuilder();
+    });
+    this.moreBtn.addEventListener("click", () => {
+      this.adding = true;
       this.renderPairs();
+      this.from.focus();
     });
 
     const countries = countryOptions(COUNTRY_CODES);
@@ -83,14 +91,25 @@ export class PrefsForm {
     this.cityField.hidden = !(v.includes("onsite") || v.includes("hybrid"));
   }
 
+  private closeBuilder(): void {
+    this.adding = false;
+    this.from.clear();
+    this.into.clear();
+    this.renderPairs();
+  }
+
   private renderPairs(): void {
     const { from, into, pairs, maxPairs } = this;
     el(this.form, "pairs-hint").textContent = `${pairs.length} of ${maxPairs}`;
     const same = from.value() !== "" && from.value() === into.value();
     const dup = pairs.some((p) => p.source === from.value() && p.target === into.value());
     const full = pairs.length >= maxPairs;
+    // With a pair chosen, the search boxes fold away until another pair is wanted.
+    const open = pairs.length === 0 || (this.adding && !full);
+    this.builder.hidden = !open;
+    this.moreBtn.hidden = open || full;
     this.addBtn.disabled = !from.value() || !into.value() || same || dup || full;
-    this.addBtn.textContent = full ? `${maxPairs} pairs on your plan` : same ? "Pick two different languages" : "Add this pair";
+    this.addBtn.textContent = same ? "Pick two different languages" : dup ? "Already added" : "Add this pair";
     this.pairsEl.replaceChildren(
       ...pairs.map((p, i) => {
         const li = document.createElement("li");
@@ -116,7 +135,9 @@ export class PrefsForm {
   languagePairs(): LanguagePair[] {
     const f = this.from.value();
     const t = this.into.value();
-    return this.pairs.length === 0 && f && t && f !== t ? [{ source: f, target: t }] : [...this.pairs];
+    const dup = this.pairs.some((p) => p.source === f && p.target === t);
+    const meant = f && t && f !== t && !dup && this.pairs.length < this.maxPairs;
+    return meant ? [...this.pairs, { source: f, target: t }] : [...this.pairs];
   }
 
   /** The pair picked at the top of the home page. Picking again replaces it. */
@@ -125,7 +146,7 @@ export class PrefsForm {
     const others = this.pairs.filter((p) => !same(p, pair) && !(this.started && same(p, this.started)));
     this.pairs = [pair, ...others].slice(0, this.maxPairs);
     this.started = pair;
-    this.renderPairs();
+    this.closeBuilder();
   }
 
   /** Puts saved settings into the fields. */

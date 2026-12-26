@@ -1,8 +1,9 @@
 import { api } from "../lib/api";
 import { ChipGroup } from "../lib/chips";
 import { loadChoice, saveChoice } from "../lib/choice";
+import { Combobox } from "../lib/combobox";
 import { clearErrors, mainData, showErrors } from "../lib/form";
-import { LANGUAGES } from "../lib/languages";
+import { languageOptions } from "../lib/picker";
 import { PrefsForm } from "../lib/prefs";
 import type { Interval, PayMethod } from "../lib/types";
 
@@ -51,28 +52,29 @@ function setUpPlans(): void {
   });
 }
 
-/** The two language lists at the top: they fill in the sign-up form and lead to it. */
+/** The two language boxes at the top: they fill in the sign-up form and lead to it. */
 function setUpStart(prefs: PrefsForm, onStart: () => void): void {
-  const from = el<HTMLSelectElement>("start-from");
-  const into = el<HTMLSelectElement>("start-into");
+  const langs = languageOptions();
+  const from = new Combobox(el<HTMLInputElement>("start-from"), el("start-from-list"), langs);
+  const into = new Combobox(el<HTMLInputElement>("start-into"), el("start-into-list"), langs);
   const error = el("start-error");
-  const options = () => LANGUAGES.map(([code, name]) => new Option(name, code));
-  const chosen = [from.value, into.value]; // the browser may have restored a choice
-  from.replaceChildren(...options());
-  into.replaceChildren(into.options[0], ...options());
-  [from.value, into.value] = chosen;
-  el<HTMLFormElement>("start").addEventListener("submit", (e) => {
+  const start = el<HTMLFormElement>("start");
+  start.addEventListener("input", () => (error.textContent = ""));
+  start.addEventListener("submit", (e) => {
     e.preventDefault();
-    error.textContent = !into.value
-      ? "Choose the language you work into."
-      : from.value === into.value
-        ? "Choose two different languages."
-        : "";
+    const pair = { source: from.value(), target: into.value() };
+    error.textContent = !pair.source
+      ? "Choose the language you work from."
+      : !pair.target
+        ? "Choose the language you work into."
+        : pair.source === pair.target
+          ? "Choose two different languages."
+          : "";
     if (error.textContent) {
-      into.focus();
+      (pair.source ? into : from).focus();
       return;
     }
-    prefs.startWith({ source: from.value, target: into.value });
+    prefs.startWith(pair);
     onStart();
   });
 }

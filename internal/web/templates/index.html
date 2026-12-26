@@ -5,14 +5,20 @@
       <h1>Every language job, <em>in one inbox.</em></h1>
       <p class="lead">Interpreting, translation, transcription and AI training. We read the careers pages of
          <strong>over 100 companies</strong> every hour and email you only the jobs that fit.</p>
-      {{/* Fills in the languages of the sign-up form below; home.ts adds the full language list. */}}
+      {{/* Fills in the languages of the sign-up form below; home.ts adds the languages. */}}
       <form class="start" id="start" novalidate>
         <h2>Your working languages</h2>
-        <div class="start-pair">
-          <label>From <select id="start-from"><option value="en">English</option></select></label>
-          <label>Into <select id="start-into"><option value="">Choose a language</option></select></label>
-        </div>
         <p class="err" id="start-error" role="alert"></p>
+        <div class="start-pair">
+          <div class="combo"><label for="start-from">From</label>
+            <input type="text" id="start-from" value="English" placeholder="Type a language" autocomplete="off" spellcheck="false"
+                   role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="start-from-list">
+            <ul id="start-from-list" role="listbox" aria-label="From" hidden></ul></div>
+          <div class="combo"><label for="start-into">Into</label>
+            <input type="text" id="start-into" placeholder="Type a language" autocomplete="off" spellcheck="false"
+                   role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="start-into-list">
+            <ul id="start-into-list" role="listbox" aria-label="Into" hidden></ul></div>
+        </div>
         <button type="submit" class="btn btn-block">Get free job alerts</button>
         <span class="hint">Free. No account or password. Stop any time.</span>
       </form>
