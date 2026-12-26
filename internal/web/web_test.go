@@ -23,7 +23,7 @@ func testFS(t *testing.T, skip string) fs.FS {
 		b, _ := fs.ReadFile(files, name)
 		m[name] = &fstest.MapFile{Data: b}
 	}
-	for _, name := range []string{"site.css", "icon.svg", "home.js", "confirm.js", "unsubscribe.js", "manage.js", "billing-done.js"} {
+	for _, name := range []string{"site.css", "icon.svg", "logo.svg", "home.js", "confirm.js", "unsubscribe.js", "manage.js", "billing-done.js"} {
 		if name != skip {
 			m["assets/"+name] = &fstest.MapFile{Data: []byte("/* " + name + " */")}
 		}
@@ -160,7 +160,7 @@ func TestOnlyKnownFilesAreServed(t *testing.T) {
 func TestAssetsAreVersioned(t *testing.T) {
 	mux := serve(t, Site{Name: "TJ"})
 	home := get(mux, "/").Body.String()
-	for _, name := range []string{"site.css", "icon.svg", "home.js"} {
+	for _, name := range []string{"site.css", "icon.svg", "logo.svg", "home.js"} {
 		url := "/assets/" + name + "?v=" + version([]byte("/* "+name+" */"))
 		if !strings.Contains(home, `"`+url+`"`) || strings.Contains(home, "/assets/"+name+`"`) {
 			t.Errorf("home page: want %s with its version only", name)
