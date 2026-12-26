@@ -8,7 +8,7 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "build": "esbuild src/pages/*.ts --bundle --minify --format=esm --target=es2020 --outdir=../internal/web/assets --log-level=warning && esbuild src/styles.css --bundle --minify --loader:.woff2=file --asset-names=[name]-[hash] --outfile=../internal/web/assets/site.css --log-level=warning && cp public/icon.svg ../internal/web/assets/icon.svg"
+    "build": "esbuild src/pages/*.ts --bundle --minify --format=esm --target=es2020 --outdir=../internal/web/assets --log-level=warning && esbuild src/styles.css --bundle --minify --loader:.woff2=file --asset-names=[name]-[hash] --outfile=../internal/web/assets/site.css --log-level=warning && cp public/*.svg ../internal/web/assets/"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.1",

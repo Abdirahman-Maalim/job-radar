@@ -71,7 +71,7 @@ var pages = map[string]page{
 }
 
 // requiredAssets must exist besides each page's script.
-var requiredAssets = []string{"site.css", "icon.svg"}
+var requiredAssets = []string{"site.css", "icon.svg", "logo.svg"}
 
 // PageCSP allows our own scripts, styles and API calls, and nothing else. Payment pages
 // are reached by a normal link to Paystack, which the policy doesn't need to allow.
