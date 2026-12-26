@@ -44,13 +44,18 @@ settings, secrets and database, then migrations, then the programs. If the migra
 the old programs keep running. Changes made by hand are put back. The database and its
 namespace are never deleted, even if their files disappear from git.
 
+After every merge that changes the programs, CI publishes the images and opens a release pull
+request (`deploy/release-pr.sh`). It only changes the digests in `overlays/local/kustomization.yaml`,
+and merging it is the deployment. A newer release closes an older one that wasn't merged. To run
+the checks on it, press "Approve workflows to run" in the pull request. This needs one setting:
+Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+
 ```bash
-make k8s-release                  # use the images from the newest commit on main
-make k8s-release COMMIT=44e299a   # or an older commit: a rollback
+make k8s-release COMMIT=44e299a   # an older commit: a rollback
+make k8s-release                  # the newest commit on main, if CI couldn't open the release
 ```
 
-Both only change the digests in `overlays/local/kustomization.yaml`. Merging that change is
-the deployment. A rollback doesn't undo migrations, so a migration must leave the previous
+Commit that change in a pull request of your own. A rollback doesn't undo migrations, so a migration must leave the previous
 version working: add first, remove in a later release.
 
 ### Trying code before merging

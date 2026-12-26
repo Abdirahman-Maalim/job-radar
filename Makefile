@@ -241,7 +241,7 @@ k8s-argocd-open:
 	@echo "ArgoCD: http://localhost:8088   user: admin   (Ctrl+C to stop)"
 	kubectl port-forward -n argocd svc/argocd-server 8088:80
 
-# Points the overlay at the newest images from main, or at COMMIT=<hash> (a rollback).
+# CI opens the release PR by itself. This is for a rollback (COMMIT=<hash>), or if that fails.
 k8s-release:
 	git fetch -q origin main
 	deploy/release.sh $(COMMIT)

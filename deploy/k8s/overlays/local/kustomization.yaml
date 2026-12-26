@@ -7,7 +7,8 @@ resources:
   - mail.yaml
   - network.yaml
   - app-secrets.yaml
-# Published by CI from one commit on main; changed by make k8s-release.
+# Published by CI from the commit below; changed by the release PR or make k8s-release.
+# Release: b1fa5805e800e640308ffd30b733d2c7b32f19ec
 images:
   - { name: job-radar-api, newName: ghcr.io/abdirahman-maalim/job-radar-api, digest: "sha256:3de28a8d9570636791299af223461e7ae5bcd68fe3f918b1ccf1a10a1977aab1" }
   - { name: job-radar-matcher, newName: ghcr.io/abdirahman-maalim/job-radar-matcher, digest: "sha256:914b778030b44d5558e4e077cff2584debc906d1fba8c41d38abbe0c8fced9dc" }
