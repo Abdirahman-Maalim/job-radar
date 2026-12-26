@@ -67,7 +67,7 @@ email links carry their token after `#`, which never reaches a server and is rem
 address bar as soon as the page reads it. Fonts (Inter and Space Grotesk, OFL) are bundled and
 served from our own domain, so no font service sees our visitors.
 
-**Home page:** the two language lists at the top fill in the sign-up form further down. The page
+**Home page:** the two language boxes at the top fill in the sign-up form further down. The page
 says "over 100 companies"; a test counts the companies in `db/seed` and fails if that stops being
 true. Free members get new jobs after `FREE_DELIVERY_DELAY`, so the page promises hourly checks
 and not hourly emails.

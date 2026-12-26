@@ -4,11 +4,14 @@
         <fieldset class="step" data-step="1">
           <h3 class="step-title">Your languages <span class="hint" id="pairs-hint"></span></h3>
           <ul class="pairs" id="pairs" aria-live="polite"></ul>
-          <div class="pair-builder">
-            <div class="picker" id="from-picker" data-label="I work from"></div>
-            <div class="picker" id="to-picker" data-label="Into"></div>
+          <button type="button" class="btn btn-outline btn-small" id="more-pairs" hidden>+ Add another pair</button>
+          <div id="pair-builder">
+            <div class="pair-builder">
+              <div class="picker" id="from-picker" data-label="I work from"></div>
+              <div class="picker" id="to-picker" data-label="Into"></div>
+            </div>
+            <button type="button" class="btn btn-outline btn-small" id="add-pair" disabled>Add this pair</button>
           </div>
-          <button type="button" class="btn btn-outline btn-small" id="add-pair" disabled>Add this pair</button>
           <p class="err" data-error="language_pairs"></p>
         </fieldset>
 
