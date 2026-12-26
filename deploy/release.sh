@@ -17,5 +17,5 @@ for t in api scanner matcher notifier migrate; do
   fi
   edits+=(-e "s|\(name: job-radar-$t,.*digest: \"\)sha256:[0-9a-f]*|\1$digest|")
 done
-sed -i "${edits[@]}" "$file"
+sed -i "${edits[@]}" -e "s|^# Release: .*|# Release: $commit|" "$file"
 echo "$file now uses the images from ${commit:0:7}: $(git log -1 --format=%s "$commit")"
