@@ -303,7 +303,12 @@ backup-now:
 		| kubectl create -f - \
 	&& kubectl create job -n job-radar --from=cronjob/dump dump-$$n \
 	&& kubectl wait -n job-radar backup.postgresql.cnpg.io/$$n --for=jsonpath='{.status.phase}'=completed --timeout=10m \
-	&& kubectl wait -n job-radar job/dump-$$n --for=condition=Complete --timeout=10m
+	&& for i in $$(seq 120); do \
+		case $$(kubectl get job -n job-radar dump-$$n -o jsonpath='{.status.conditions[?(@.status=="True")].type}') in \
+			*Complete*) echo "job.batch/dump-$$n complete"; exit 0 ;; \
+			*Failed*) echo "The export to Backblaze failed:"; kubectl logs -n job-radar -l job-name=dump-$$n --all-containers --tail=5; exit 1 ;; \
+		esac; sleep 5; \
+	done; echo "The export to Backblaze is still running after 10 minutes"; exit 1
 
 # Practise the worst day: restore a backup and compare it with the live database.
 restore-test-r2:

@@ -79,7 +79,15 @@ spec:
             - name: export
               # The database's own image, so pg_dump always has its version.
               image: ghcr.io/cloudnative-pg/postgresql:17.12-202612210809-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
-              command: [bash, -ec, "pg_dump --format=custom --file=/work/dump && pg_restore --list /work/dump >/dev/null"]
+              command:
+                - bash
+                - -ec
+                - |
+                  # The network rules reach a new pod a few seconds after it starts; until then
+                  # the database's port refuses it.
+                  for i in {1..60}; do pg_isready --quiet && break; sleep 2; done
+                  pg_dump --format=custom --file=/work/dump
+                  pg_restore --list /work/dump >/dev/null
               env:
                 - { name: PGHOST, value: postgres-rw }
                 - { name: PGDATABASE, value: jobradar }
