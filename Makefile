@@ -23,7 +23,7 @@ K8S_VERSION  := 1.37.4
 K8S_SCHEMAS  := https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936
 CRD_SCHEMAS  := https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -262,6 +262,14 @@ k8s-seal-monitoring:
 k8s-monitoring:
 	kubectl apply -k deploy/monitoring
 	kubectl rollout status -n monitoring deployment/alloy --timeout=10m
+
+# The alerts and the dashboard, from deploy/monitoring/grafana to Grafana Cloud.
+grafana:
+	@go run ./deploy/monitoring/grafana
+
+# The same, plus an alert that fires at once. "make grafana" takes it away again.
+grafana-test:
+	@go run ./deploy/monitoring/grafana -test
 
 k8s-open:
 	@echo "Site: http://localhost:8080   Emails: http://localhost:8025   (Ctrl+C to stop)"

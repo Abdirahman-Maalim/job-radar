@@ -10,7 +10,7 @@
 # node:26-slim: Node 26 LTS (supported to April 2029) on Debian without compilers.
 # Pinned by digest: the base image can't change without this line changing.
 
-FROM --platform=$BUILDPLATFORM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend
+FROM --platform=$BUILDPLATFORM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend
 
 # /src/web mirrors the repo, so the build's ../internal/web/assets lands in
 # /src/internal/web/assets. Build tools run as "node" (uid 1000), not root.
@@ -44,7 +44,7 @@ RUN npm run --silent check && npm run --silent build
 #
 # golang:1.27.5: the same Go as `toolchain go1.27.5` in go.mod, the VM and CI.
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 
 WORKDIR /src
 
