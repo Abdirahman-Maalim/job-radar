@@ -43,3 +43,16 @@ spec:
   login: true
   connectionLimit: 5
   password: { mode: generate }
+---
+# Reads everything and writes nothing, for the nightly export (backup.yaml).
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: db-backup
+spec:
+  cluster: { name: postgres }
+  name: jobradar_backup
+  login: true
+  inRoles: [pg_read_all_data]
+  connectionLimit: 2
+  password: { mode: generate }

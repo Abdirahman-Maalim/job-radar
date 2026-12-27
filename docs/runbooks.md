@@ -81,6 +81,22 @@ As for the website, with `deployment/notifier`. Matches wait in the database and
 1. The dashboard's memory chart shows whether it grows slowly (a leak) or jumped (a very large job board).
 2. Raise `limits.memory` in `deploy/k8s/base/<program>.yaml`. For the scanner, raise `GOMEMLIMIT` with it, to about 80% of the limit.
 
+## The main backup is too old
+
+1. `kubectl get backup,scheduledbackup -n job-radar`, then `kubectl describe backup -n job-radar <the failed one>`.
+2. `kubectl logs -n job-radar postgres-1 -c plugin-barman-cloud --since=2h | grep -i error`.
+3. `AccessDenied`: the R2 token was deleted or changed. Make a new one, `make k8s-seal-backups`, and merge the file.
+4. `InvalidPart`: the database outgrew one 1 GB part. Raise `--min-chunk-size` in `deploy/k8s/base/backup.yaml` (at most 5GB).
+5. Try again: `make backup-now`.
+
+## Changes are not reaching the backup
+
+They wait on the server's disk until they are sent, so this can fill it.
+
+1. `kubectl logs -n job-radar postgres-1 -c plugin-barman-cloud --since=1h | grep -i error`.
+2. A refused key: as in "The main backup is too old". No connection: check R2's status page.
+3. Nothing is lost while the disk has room. Never delete files from `pg_wal`.
+
 ## The server's disk is filling up
 
 1. `df -h` and `sudo du -xh --max-depth=2 /var/lib | sort -h | tail`.
@@ -109,6 +125,14 @@ As for the website, with `deployment/notifier`. Matches wait in the database and
 1. `kubectl get jobs -n job-radar` shows the last scans.
 2. `kubectl logs -n job-radar -l app=scanner --tail=50` for the newest, and `kubectl describe pod -n job-radar -l app=scanner`: `OOMKilled` means a memory limit that is too low.
 3. After a fix, scan now: `kubectl create job -n job-radar --from=cronjob/scanner scan-now`.
+
+## The second backup is missing
+
+1. `kubectl get jobs -n job-radar` shows the last exports, then
+   `kubectl logs -n job-radar -l app=dump --all-containers --tail=50`.
+2. `AccessDenied` or `403`: Backblaze's key was deleted or changed. Make a new "Write Only" key, `make k8s-seal-backups`, and merge the file.
+3. A message from `pg_dump`: the database, or a table the role `jobradar_backup` may not read.
+4. Try again: `make backup-now`.
 
 ## Close to the free limit for metrics
 

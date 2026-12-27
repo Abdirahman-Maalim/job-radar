@@ -1,0 +1,26 @@
+# A second database, filled from the backup at Cloudflare R2. It sends no backups of its own.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-restore
+  namespace: job-radar
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612210809-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
+  enableSuperuserAccess: false
+  bootstrap:
+    recovery: { source: r2, database: jobradar, owner: jobradar }
+  externalClusters:
+    - name: r2
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters: { barmanObjectName: r2, serverName: postgres }
+  postgresql:
+    parameters:
+      max_connections: "60" # recovery refuses to start with less than the original had
+      shared_buffers: 64MB
+  storage:
+    size: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }

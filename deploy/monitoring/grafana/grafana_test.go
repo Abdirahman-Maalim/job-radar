@@ -58,7 +58,7 @@ func TestQueriesUseOnlyMetricsThatAreSent(t *testing.T) {
 		t.Fatal("the list of metrics is not in config.alloy")
 	}
 	sent := regexp.MustCompile("^(" + m[1] + ")$")
-	name := regexp.MustCompile(`\b(?:up|(?:machine|container|argocd|cnpg)_\w+)\b`)
+	name := regexp.MustCompile(`\b(?:up|(?:machine|container|argocd|cnpg|barman)_\w+)\b`)
 	check := func(where, query string) {
 		for _, metric := range name.FindAllString(query, -1) {
 			if !sent.MatchString(metric) {
@@ -94,13 +94,15 @@ func TestQueriesLookForMessagesThatExist(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	code.WriteString(read(t, root+"deploy/k8s/base/b2.sh"))
+	fromKubernetes := []string{"BackOff", "BackoffLimitExceeded", "dump-"}
 	filter := regexp.MustCompile(`(?:\|=|\|~|!=) "([a-zA-Z][^"\\]+)"`)
 	checked := 0
 	check := func(where, query string) {
 		for _, m := range filter.FindAllStringSubmatch(query, -1) {
 			for text := range strings.SplitSeq(m[1], "|") {
 				checked++
-				if text != "BackOff" && !strings.Contains(code.String(), `"`+text) {
+				if !slices.Contains(fromKubernetes, text) && !strings.Contains(code.String(), `"`+text) {
 					t.Errorf("%s: no program logs %q", where, text)
 				}
 			}

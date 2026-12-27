@@ -22,6 +22,12 @@ spec:
     parameters:
       max_connections: "60"
       shared_buffers: 64MB
+  # Sends every change to Cloudflare R2 (backup.yaml).
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      enabled: true
+      isWALArchiver: true
+      parameters: { barmanObjectName: r2 }
   storage:
     size: 5Gi
   resources:

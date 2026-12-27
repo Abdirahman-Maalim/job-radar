@@ -4,7 +4,7 @@
 
 REVOKE ALL ON DATABASE jobradar FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT CONNECT ON DATABASE jobradar TO jobradar_app, jobradar_scanner, jobradar_matcher, jobradar_notifier;
+GRANT CONNECT ON DATABASE jobradar TO jobradar_app, jobradar_scanner, jobradar_matcher, jobradar_notifier, jobradar_backup;
 GRANT USAGE ON SCHEMA public TO jobradar_app, jobradar_scanner, jobradar_matcher, jobradar_notifier;
 
 -- ---------------------------------------------------------------------------

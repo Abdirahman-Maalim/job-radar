@@ -1,0 +1,29 @@
+# CloudNativePG's backup plugin, from its own release (make k8s-barman-cloud downloads and
+# verifies it).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../.cache/k8s/barman-cloud.yaml
+patches:
+  # The plugin and the operator prove who they are with two certificates. The make target
+  # creates them, so the cluster doesn't need cert-manager for this alone.
+  - target: { group: cert-manager.io }
+    patch: |
+      $patch: delete
+      apiVersion: cert-manager.io/v1
+      kind: unused
+      metadata: { name: unused }
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: barman-cloud, namespace: cnpg-system }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: barman-cloud
+                env:
+                  - { name: WATCH_NAMESPACE, value: job-radar }
+                resources:
+                  requests: { cpu: 10m, memory: 32Mi }
+                  limits: { cpu: 200m, memory: 128Mi }
