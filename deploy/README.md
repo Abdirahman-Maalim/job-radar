@@ -114,3 +114,21 @@ make k8s-monitoring        # install it, and again after a change here
 ```
 
 ArgoCD doesn't manage it, because it needs read access to the whole cluster.
+
+### Alerts and dashboard (`deploy/monitoring/grafana`)
+
+`alerts.go` holds every alert and `dashboard.go` the dashboard. `make grafana` writes them to
+Grafana Cloud, where the alerts are read-only, so git stays the one place to change them. Alerts
+arrive by email with a link to their section in [docs/runbooks.md](../docs/runbooks.md).
+
+```bash
+make grafana        # install or update; needs GRAFANA_URL, GRAFANA_ADMIN_TOKEN and ALERT_EMAIL in .env
+make grafana-test   # add an alert that fires at once; run "make grafana" to remove it
+```
+
+Writing alerts needs a token with the Admin role, and only while these commands run: give it an
+expiry of one day and make a new one when an alert changes.
+
+Tests fail when an alert has no runbook, uses a metric `config.alloy` doesn't send, or looks for
+a log message no program writes. A server that is off sends nothing and raises no alert, which
+suits a laptop. Production needs one for silence as well.
