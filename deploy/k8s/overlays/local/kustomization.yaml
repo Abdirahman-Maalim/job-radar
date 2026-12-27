@@ -7,6 +7,7 @@ resources:
   - mail.yaml
   - network.yaml
   - app-secrets.yaml
+  - backup-keys.yaml
 # Published by CI from the commit below; changed by the release PR or make k8s-release.
 # Release: e429cd286364aa7780da9306be3cf0a3632d63dd
 images:
@@ -24,6 +25,7 @@ configMapGenerator:
       - PUBLIC_BASE_URL=http://localhost:8080
       - SMTP_ADDR=mail:1025
       - MAIL_FROM=no-reply@jobradar.local
+      - BACKUP_FOLDER=local
 patches:
   - patch: |
       apiVersion: postgresql.cnpg.io/v1
@@ -33,3 +35,19 @@ patches:
       spec:
         storage:
           size: 1Gi
+  - patch: |
+      apiVersion: barmancloud.cnpg.io/v1
+      kind: ObjectStore
+      metadata:
+        name: r2
+      spec:
+        configuration:
+          destinationPath: s3://job-radar-backups/local
+  # The database can't start without its keys, so they come first.
+  - target: { kind: SealedSecret, name: backup-.* }
+    patch: |
+      apiVersion: bitnami.com/v1alpha1
+      kind: SealedSecret
+      metadata:
+        name: unused
+        annotations: { argocd.argoproj.io/sync-wave: "-1" }

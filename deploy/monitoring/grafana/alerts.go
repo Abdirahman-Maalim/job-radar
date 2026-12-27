@@ -107,6 +107,16 @@ var groups = []group{
 			Summary: "The {{ $labels.container }} used over 90% of the memory it may use. At 100% it is stopped.",
 		},
 		{
+			ID: "backup-old", Title: "The main backup is too old", Urgent: true, For: "2h", Above: 36,
+			Query:   `(time() - max by (cluster) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)) / 3600`,
+			Summary: "The last full backup at Cloudflare R2 is over 36 hours old, or there is none.",
+		},
+		{
+			ID: "backup-changes", Title: "Changes are not reaching the backup", Urgent: true, For: "15m", Above: 10,
+			Query:   `max by (cluster) (cnpg_collector_pg_wal_archive_status{value="ready"})`,
+			Summary: "Changes pile up on the server's disk because they can't be sent to Cloudflare R2.",
+		},
+		{
 			ID: "server-disk", Title: "The server's disk is filling up", Urgent: true, For: "15m", Above: 0.8,
 			Query:   `max by (cluster, device) (container_fs_usage_bytes / (container_fs_limit_bytes > 0))`,
 			Summary: "A disk is over 80% full. A full disk stops the database.",
@@ -138,6 +148,15 @@ var groups = []group{
 			Query: `(sum by (cluster) (count_over_time({namespace="job-radar", container="matcher"} |= "match finished" [3h])) > 30) ` +
 				`unless sum by (cluster) (count_over_time({namespace="job-radar", container="scanner"} |= "scan finished" [3h]))`,
 			Summary: "Several scans in a row failed or never started, so no new jobs come in.",
+		},
+		{
+			ID: "second-copy", Title: "The second backup is missing", Urgent: true, For: "0s",
+			Source: logs,
+			// The export failed, or none was made in 30 hours although the server was on.
+			Query: `sum by (cluster) (count_over_time({job="events", namespace="job-radar"} |= "BackoffLimitExceeded" |= "dump-" [2h])) ` +
+				`or ((sum by (cluster) (count_over_time({namespace="job-radar", container="matcher"} |= "match finished" [30h])) > 330) ` +
+				`unless sum by (cluster) (count_over_time({namespace="job-radar", container="upload"} |= "second copy uploaded" [30h])))`,
+			Summary: "The nightly export to Backblaze B2 failed. The main backup is separate and may be fine.",
 		},
 		{
 			ID: "metrics-allowance", Title: "Close to the free limit for metrics", For: "0s", Above: 8000,

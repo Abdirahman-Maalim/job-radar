@@ -22,7 +22,7 @@ prometheus.relabel "chosen" {
 
   rule {
     source_labels = ["__name__"]
-    regex         = "up|machine_(memory_bytes|cpu_cores)|container_(memory_working_set_bytes|spec_memory_limit_bytes|cpu_usage_seconds_total|fs_(usage|limit)_bytes)|argocd_app_info|cnpg_(collector_(up|last_(available|failed)_backup_timestamp|pg_wal_archive_status)|pg_database_size_bytes|backends_total)"
+    regex         = "up|machine_(memory_bytes|cpu_cores)|container_(memory_working_set_bytes|spec_memory_limit_bytes|cpu_usage_seconds_total|fs_(usage|limit)_bytes)|argocd_app_info|cnpg_(collector_(up|pg_wal_archive_status)|pg_database_size_bytes|backends_total)|barman_cloud_cloudnative_pg_io_(last_available_backup_timestamp|first_recoverability_point)"
     action        = "keep"
   }
 
@@ -57,7 +57,7 @@ prometheus.relabel "chosen" {
 
   rule {
     source_labels = ["__name__"]
-    regex         = "cnpg_.+"
+    regex         = "(cnpg|barman)_.+"
     target_label  = "cluster"
     replacement   = ""
   }

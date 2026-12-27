@@ -34,7 +34,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [api, matcher, notifier, scanner, migrate] }
+      - { key: app, operator: In, values: [api, matcher, notifier, scanner, migrate, dump] }
   policyTypes: [Egress]
   egress:
     - to:
@@ -44,20 +44,22 @@ spec:
         - { protocol: TCP, port: 5432 }
 ---
 # The database: reached by those programs, its operator and monitoring. It reports its state to the
-# Kubernetes API, which runs on the node's private address, port 6443.
+# Kubernetes API, which runs on the node's private address, port 6443, and its backups go to the
+# internet. "postgres-restore" is the short-lived copy of make restore-test-r2.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: database
 spec:
   podSelector:
-    matchLabels: { cnpg.io/cluster: postgres }
+    matchExpressions:
+      - { key: cnpg.io/cluster, operator: In, values: [postgres, postgres-restore] }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - podSelector:
             matchExpressions:
-              - { key: app, operator: In, values: [api, matcher, notifier, scanner, migrate] }
+              - { key: app, operator: In, values: [api, matcher, notifier, scanner, migrate, dump] }
       ports:
         - { protocol: TCP, port: 5432 }
     - from:
@@ -83,8 +85,14 @@ spec:
         - ipBlock: { cidr: 192.168.0.0/16 }
       ports:
         - { protocol: TCP, port: 6443 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }
 ---
-# HTTPS to the internet: Paystack (api) and the job sources (scanner). Private addresses are
+# HTTPS to the internet: Paystack (api), the job sources (scanner) and the second backup (dump). Private addresses are
 # left out, and so is the cloud provider's metadata address (169.254.169.254).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -93,7 +101,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [api, scanner] }
+      - { key: app, operator: In, values: [api, scanner, dump] }
   policyTypes: [Egress]
   egress:
     - to:

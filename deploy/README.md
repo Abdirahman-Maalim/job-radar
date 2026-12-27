@@ -26,8 +26,10 @@ curl -s -o /dev/null -w '%{redirect_url}\n' https://update.k3s.io/v1-release/cha
 
 ```bash
 make k8s-operators     # CloudNativePG and Sealed Secrets: pinned versions, checksum-verified
+make k8s-barman-cloud  # CloudNativePG's backup plugin, the same way
 make k8s-argocd        # ArgoCD, the same way
 make k8s-seal          # encrypt the secrets in .env into overlays/local/app-secrets.yaml
+make k8s-seal-backups  # try the backup keys in .env and encrypt them into backup-keys.yaml
 make k8s-gitops        # ArgoCD deploys main, now and after every merge
 make k8s-seed          # the companies to scan (first time only)
 make k8s-open          # site on localhost:8080, caught emails on localhost:8025
@@ -132,3 +134,42 @@ expiry of one day and make a new one when an alert changes.
 Tests fail when an alert has no runbook, uses a metric `config.alloy` doesn't send, or looks for
 a log message no program writes. A server that is off sends nothing and raises no alert, which
 suits a laptop. Production needs one for silence as well.
+
+## Backups (`deploy/backup`)
+
+| | Cloudflare R2 | Backblaze B2 |
+|---|---|---|
+| What | the whole database server, and every change since | an export of the database |
+| Made by | CloudNativePG's Barman Cloud plugin | `pg_dump` and rclone (CronJob `dump`) |
+| When | 01:10 UTC, and changes within 5 minutes | 01:40 UTC |
+| Goes back to | any moment of the last 30 days | any night of the last 30 days |
+| Encrypted | by Cloudflare | here, with `BACKUP_PASSWORD`, before it leaves |
+| The cluster's key can | read, write and delete in one bucket | only write in one bucket |
+
+Two tools, two companies and two formats, so one mistake can't spoil both. The cluster can't read
+or delete what is at B2: a lifecycle rule on that bucket removes copies after 30 days.
+
+```bash
+make backup-now        # both now, without waiting for the night
+make restore-test-r2   # restore R2's into a second database on the cluster, compare, delete it
+make restore-test-b2   # restore B2's into a throwaway container on this machine and compare
+```
+
+Run both restore tests every month and after every change here.
+
+### Restoring for real
+
+A mistake (rows deleted, the server fine): change `restore-r2.yaml` to stop before it happened,
+`recovery: { source: r2, recoveryTarget: { targetTime: "2027-01-31 09:00:00+00" } }`, apply it, copy the
+missing rows from `postgres-restore`, and delete it.
+
+The server is gone:
+
+1. Build a new one: Ansible, then the commands under Kubernetes above, up to `make k8s-seal-backups`.
+   `.env` has every key. Keep a copy of `.env` in a password manager, or this can't be done.
+2. In `base/postgres.yaml`, replace `bootstrap` with the `bootstrap` and `externalClusters` of
+   `deploy/backup/restore-r2.yaml`, and add `serverName: postgres-2` to the plugin's parameters, so the
+   new database doesn't write over the old one's backups.
+3. Merge, then `make k8s-gitops`. When the site works: `make backup-now`.
+
+If R2 is gone too, start with an empty database and load B2's copy, as `restore-b2.sh` does.

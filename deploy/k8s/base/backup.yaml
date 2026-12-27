@@ -1,0 +1,130 @@
+# Two backups, at two companies, made by two different tools:
+#   Cloudflare R2   a full copy every night and every change in between (at most 5 minutes
+#                   apart), so the database can go back to any moment of the last 30 days
+#   Backblaze B2    a separate export every night, encrypted before it leaves
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: r2
+  annotations: { argocd.argoproj.io/sync-wave: "-1" } # before the database, which needs it to start
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://job-radar-backups # every overlay adds its own folder
+    s3Credentials:
+      accessKeyId: { name: backup-r2, key: ACCESS_KEY_ID }
+      secretAccessKey: { name: backup-r2, key: SECRET_ACCESS_KEY }
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 1
+      # R2 refuses uploads whose parts differ in size, and Barman's do. Up to 1 GB compressed,
+      # everything now goes in one part.
+      additionalCommandArgs: [--min-chunk-size=1GB]
+  instanceSidecarConfiguration:
+    env:
+      - name: AWS_ENDPOINT_URL
+        valueFrom:
+          secretKeyRef: { name: backup-r2, key: ENDPOINT }
+      - { name: AWS_DEFAULT_REGION, value: auto }
+      # Amazon's newer checksums, only where the storage asks for them.
+      - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
+      - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+---
+# Times are UTC. A backup missed while the machine was off runs when it is back.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: nightly
+spec:
+  schedule: "0 10 1 * * *" # the first number is seconds
+  immediate: true
+  backupOwnerReference: self
+  cluster: { name: postgres }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dump
+  annotations: { argocd.argoproj.io/sync-wave: "2" } # after the migrations
+spec:
+  schedule: "40 1 * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 43200
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels: { app: dump }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: export
+              # The database's own image, so pg_dump always has its version.
+              image: ghcr.io/cloudnative-pg/postgresql:17.12-202612210809-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
+              command: [bash, -ec, "pg_dump --format=custom --file=/work/dump && pg_restore --list /work/dump >/dev/null"]
+              env:
+                - { name: PGHOST, value: postgres-rw }
+                - { name: PGDATABASE, value: jobradar }
+                - { name: PGUSER, value: jobradar_backup }
+                - { name: PGSSLMODE, value: verify-full }
+                - { name: PGSSLROOTCERT, value: /ca/ca.crt }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: db-backup-password, key: password }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: work, mountPath: /work }
+                - { name: db-ca, mountPath: /ca, readOnly: true }
+          containers:
+            - name: upload
+              image: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command: [sh, /script/b2.sh, upload, /work/dump]
+              envFrom:
+                - secretRef: { name: backup-b2 }
+              env:
+                - name: BACKUP_FOLDER
+                  valueFrom:
+                    configMapKeyRef: { name: config, key: BACKUP_FOLDER }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 20m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: work, mountPath: /work, readOnly: true }
+                - { name: script, mountPath: /script, readOnly: true }
+          volumes:
+            - name: work
+              emptyDir: { sizeLimit: 1Gi }
+            - name: script
+              configMap: { name: backup-script }
+            - name: db-ca
+              secret:
+                secretName: postgres-ca
+                items: [{ key: ca.crt, path: ca.crt }]

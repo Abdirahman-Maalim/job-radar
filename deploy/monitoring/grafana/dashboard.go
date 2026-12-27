@@ -68,6 +68,13 @@ var panels = []panel{
 	{kind: "timeseries", title: "Company pages that couldn't be read", width: 8, height: 8, source: logs, queries: []query{
 		{`sum by (ats) (count_over_time({` + inJobRadar + `, container="scanner"} |~ "fetch failed|site asks for a browser check" | json ats [$__auto]))`, "{{ats}}"}}},
 
+	{kind: "timeseries", title: "Hours since the last full backup", width: 8, height: 8, queries: []query{
+		{`(time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{cluster="$cluster"} > 0)) / 3600`, "Cloudflare R2"}}},
+	{kind: "timeseries", title: "Changes waiting to be backed up", width: 8, height: 8, queries: []query{
+		{`max(cnpg_collector_pg_wal_archive_status{cluster="$cluster", value="ready"})`, "Files"}}},
+	{kind: "stat", title: "Second copies, last 24 hours", width: 8, height: 8, source: logs, goodFrom: 1, queries: []query{
+		{perDay(`container="upload"`, `|= "second copy uploaded"`), ""}}},
+
 	{kind: "logs", title: "Warnings and errors", width: 24, height: 12, source: logs, queries: []query{
 		{`{cluster="$cluster", level=~"warn|warning|error|fatal"}`, ""}}},
 }

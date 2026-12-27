@@ -15,6 +15,8 @@ CNPG_SHA256  := 8c21ba315125dc9b32f7c7e91dd25afd417b13865d5d4b1fd924b3387a404520
 SEALED_VERSION  := 0.41.2
 SEALED_SHA256   := 5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
 KUBESEAL_SHA256 := 8a73c0b252f6c0e8752a7a749da51f55a6e99dc5603e3bd29ed3c00ff9e82db2
+BARMAN_VERSION  := 0.16.0
+BARMAN_SHA256   := aee614683892dd4b44ff9f7afaca55254f1c28de17abbaa0552bf2e1228f7155
 ARGOCD_VERSION  := 3.6.7
 ARGOCD_SHA256   := d66136c93d0bb5af563e5dc784dfdf1276e13a2e2dbcd559454c84ebebcfbb04
 
@@ -23,7 +25,7 @@ K8S_VERSION  := 1.37.4
 K8S_SCHEMAS  := https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936
 CRD_SCHEMAS  := https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test k8s-barman-cloud k8s-seal-backups backup-now restore-test-r2 restore-test-b2 tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -271,6 +273,45 @@ grafana:
 grafana-test:
 	@go run ./deploy/monitoring/grafana -test
 
+# CloudNativePG's backup plugin. Its two certificates are made once, on this machine, and kept
+# only in the cluster. To renew them, delete both secrets and run this again.
+k8s-barman-cloud:
+	@mkdir -p .cache/k8s
+	curl -fsSL -o .cache/k8s/barman-cloud.yaml https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v$(BARMAN_VERSION)/manifest.yaml
+	echo "$(BARMAN_SHA256)  .cache/k8s/barman-cloud.yaml" | sha256sum -c -
+	@for c in client server; do \
+		kubectl get secret barman-cloud-$$c-tls -n cnpg-system >/dev/null 2>&1 && continue; \
+		name=barman-cloud; if [ $$c = client ]; then name=barman-cloud-client; fi; \
+		dir=$$(mktemp -d); \
+		openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -days 3650 -subj "/CN=$$name" \
+			-addext "subjectAltName=DNS:$$name" -addext "extendedKeyUsage=$${c}Auth" -keyout $$dir/key -out $$dir/crt 2>/dev/null \
+		&& kubectl create secret tls barman-cloud-$$c-tls -n cnpg-system --cert=$$dir/crt --key=$$dir/key; \
+		code=$$?; rm -rf $$dir; [ $$code = 0 ] || exit 1; \
+	done
+	kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/barman-cloud | kubectl apply --server-side -f -
+	kubectl rollout status -n cnpg-system deployment/barman-cloud --timeout=10m
+
+# Tries the backup keys in .env, then encrypts them for the cluster.
+k8s-seal-backups:
+	@bash deploy/backup/seal-keys.sh
+
+# Both backups now, without waiting for the night.
+backup-now:
+	@n=now-$$(date -u +%Y%m%d-%H%M%S); \
+	printf '%s\n' 'apiVersion: postgresql.cnpg.io/v1' 'kind: Backup' "metadata: { name: $$n, namespace: job-radar }" \
+		'spec: { cluster: { name: postgres }, method: plugin, pluginConfiguration: { name: barman-cloud.cloudnative-pg.io } }' \
+		| kubectl create -f - \
+	&& kubectl create job -n job-radar --from=cronjob/dump dump-$$n \
+	&& kubectl wait -n job-radar backup.postgresql.cnpg.io/$$n --for=jsonpath='{.status.phase}'=completed --timeout=10m \
+	&& kubectl wait -n job-radar job/dump-$$n --for=condition=Complete --timeout=10m
+
+# Practise the worst day: restore a backup and compare it with the live database.
+restore-test-r2:
+	@bash deploy/backup/restore-r2.sh
+
+restore-test-b2:
+	@bash deploy/backup/restore-b2.sh
+
 k8s-open:
 	@echo "Site: http://localhost:8080   Emails: http://localhost:8025   (Ctrl+C to stop)"
 	@trap 'trap "" TERM; kill 0' INT TERM; \
@@ -289,7 +330,7 @@ k8s-check:
 			-schema-location '$(K8S_SCHEMAS)/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
 			-schema-location '$(CRD_SCHEMAS)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
 			.cache/k8s/rendered.yaml .cache/k8s/rendered-dev.yaml .cache/k8s/rendered-monitoring.yaml \
-			deploy/argocd/project.yaml deploy/argocd/application.yaml > .cache/k8s/check.txt 2>&1; code=$$?; \
+			deploy/argocd/project.yaml deploy/argocd/application.yaml deploy/backup/restore-r2.yaml > .cache/k8s/check.txt 2>&1; code=$$?; \
 		grep -q "failed downloading" .cache/k8s/check.txt || break; \
 		echo "A schema could not be downloaded; trying again."; sleep 15; \
 	done; cat .cache/k8s/check.txt; exit $$code

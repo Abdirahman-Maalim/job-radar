@@ -19,8 +19,9 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 > matching, HTML email alerts, self-service settings, the website and Paystack billing all
 > work end to end. The stack runs in containers locally, and on k3s (installed by Ansible)
 > with CloudNativePG, Sealed Secrets, network policies and ArgoCD, watched from Grafana Cloud,
-> with alerts by email and a [runbook](docs/runbooks.md) for each.
-> Next: backups, then Terraform and Cloudflare for production on Oracle Cloud.
+> with alerts by email and a [runbook](docs/runbooks.md) for each. The database is backed up to two
+> companies, and [restoring it](deploy/README.md#backups-deploybackup) is practised.
+> Next: Terraform and Cloudflare for production on Oracle Cloud.
 
 ## How it works
 

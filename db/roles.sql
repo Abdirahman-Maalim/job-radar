@@ -9,7 +9,7 @@
 \getenv notifier_password NOTIFIER_DB_PASSWORD
 
 SELECT format('CREATE ROLE %I', r)
-FROM unnest(ARRAY['jobradar_app', 'jobradar_scanner', 'jobradar_matcher', 'jobradar_notifier']) AS r
+FROM unnest(ARRAY['jobradar_app', 'jobradar_scanner', 'jobradar_matcher', 'jobradar_notifier', 'jobradar_backup']) AS r
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
 \gexec
 
@@ -32,3 +32,7 @@ ALTER ROLE jobradar_notifier WITH LOGIN PASSWORD :'notifier_password'
     NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
     CONNECTION LIMIT 5;
 ALTER ROLE jobradar_notifier SET statement_timeout = '60s';
+
+-- Makes the nightly export on Kubernetes. It exists here only so that grants.sql can name it.
+ALTER ROLE jobradar_backup WITH NOLOGIN
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;

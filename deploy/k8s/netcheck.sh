@@ -51,6 +51,7 @@ check api "database mail internet" & checks+=($!)
 check matcher "database" & checks+=($!)
 check notifier "database mail" & checks+=($!)
 check scanner "database internet" & checks+=($!)
+check dump "database internet" & checks+=($!)
 check stranger "" & checks+=($!)
 
 failed=0
