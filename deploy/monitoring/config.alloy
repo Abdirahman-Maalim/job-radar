@@ -22,7 +22,7 @@ prometheus.relabel "chosen" {
 
   rule {
     source_labels = ["__name__"]
-    regex         = "up|machine_memory_bytes|container_(memory_working_set_bytes|cpu_usage_seconds_total|fs_(usage|limit)_bytes)|argocd_app_info|cnpg_(collector_(up|last_(available|failed)_backup_timestamp|pg_wal_archive_status)|pg_database_size_bytes|backends_total)"
+    regex         = "up|machine_(memory_bytes|cpu_cores)|container_(memory_working_set_bytes|spec_memory_limit_bytes|cpu_usage_seconds_total|fs_(usage|limit)_bytes)|argocd_app_info|cnpg_(collector_(up|last_(available|failed)_backup_timestamp|pg_wal_archive_status)|pg_database_size_bytes|backends_total)"
     action        = "keep"
   }
 
@@ -37,7 +37,7 @@ prometheus.relabel "chosen" {
   // sums of the same numbers.
   rule {
     source_labels = ["__name__", "id", "container"]
-    regex         = "container_(memory|cpu)_.+;/.+;(POD)?"
+    regex         = "container_(memory|spec|cpu)_.+;/.+;(POD)?"
     action        = "drop"
   }
 
