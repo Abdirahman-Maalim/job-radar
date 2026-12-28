@@ -94,6 +94,13 @@
     validate: nft -c -f %s
   register: firewall_file
 
+# Ubuntu starts sshd at the first connection. Until then the directory it needs, even to check
+# its settings, doesn't exist.
+- name: SSH is running
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: started
+
 # Files in this directory win over sshd_config, and the first one wins: 00 comes before the
 # cloud image's own 50-cloud-init.conf.
 - name: SSH settings
@@ -124,7 +131,6 @@
   ansible.builtin.command: sshd -T
   register: sshd_effective
   changed_when: false
-  check_mode: false
 
 - name: SSH takes keys only
   ansible.builtin.assert:
