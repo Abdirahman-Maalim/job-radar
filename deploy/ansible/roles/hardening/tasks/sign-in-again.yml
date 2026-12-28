@@ -1,0 +1,10 @@
+- name: Use a new connection
+  ansible.builtin.meta: reset_connection
+
+- name: Still reachable
+  ansible.builtin.wait_for_connection:
+    timeout: 60
+
+- name: Keep the rules
+  ansible.builtin.command: systemctl stop server-undo.timer
+  changed_when: true

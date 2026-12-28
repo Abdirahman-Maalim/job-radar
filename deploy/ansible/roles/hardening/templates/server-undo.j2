@@ -1,0 +1,7 @@
+#!/bin/sh
+# Managed by Ansible. Takes the SSH and firewall rules away again. Runs by itself when nobody
+# keeps them, or by hand: sudo server-undo
+systemctl disable --now job-radar-firewall.service
+rm -f /etc/job-radar/firewall.nft /etc/ssh/sshd_config.d/00-job-radar.conf
+systemctl reload ssh.service
+echo "SSH and firewall rules removed"

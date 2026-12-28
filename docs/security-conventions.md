@@ -37,6 +37,6 @@ These rules apply to every change. A PR that breaks one needs a written reason.
 - Pod Security "restricted", NetworkPolicies (deny by default), resource limits on every pod.
 - Images scanned (Trivy) and signed (cosign) in CI; only signed images deploy.
 
-## Servers (later steps)
-- SSH keys only, no root login, firewall default deny, automatic security updates (Ansible role).
+## Servers
+- SSH keys only, no root login, firewall default deny, automatic security updates (Ansible role `hardening`).
 - No open inbound ports for the app: traffic only through Cloudflare Tunnel.

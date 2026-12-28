@@ -4,3 +4,8 @@ all:
       hosts:
         ubuntu-vm:
           ansible_connection: local
+          # A VM on a laptop: only the laptop reaches it. Multipass signs in over SSH again and
+          # again, and git on the VM may use the laptop's SSH key.
+          hardening_ssh_unlimited_from: ["{{ ansible_facts['default_ipv4']['network'] }}/{{ ansible_facts['default_ipv4']['prefix'] }}"]
+          hardening_ssh_agent_forwarding: true
+          hardening_reboot_for_updates: false

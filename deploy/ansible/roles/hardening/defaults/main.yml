@@ -1,0 +1,20 @@
+# The only account that may sign in over SSH.
+hardening_admin: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
+
+# The network card that faces outside. Traffic between pods never passes it.
+hardening_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+# Everything else is closed. The site needs no port: its traffic comes through Cloudflare Tunnel.
+hardening_open_tcp_ports: [22]
+# New SSH connections one address may open per minute; more are dropped.
+hardening_ssh_per_minute: 10
+hardening_ssh_unlimited_from: [] # IPv4 networks without that limit
+hardening_ssh_agent_forwarding: false
+
+# Security updates install by themselves. A new kernel only works after a restart, so the
+# server restarts when one is waiting: after the nightly backups, which start at 01:10 and 01:40 UTC.
+hardening_reboot_for_updates: true
+hardening_reboot_time: "02:30"
+
+# A mistake in the SSH or firewall rules undoes itself after this long, unless someone
+# signs in and keeps them.
+hardening_undo_after: 10min

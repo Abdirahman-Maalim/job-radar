@@ -1,0 +1,28 @@
+- name: Stop an earlier countdown
+  ansible.builtin.command: systemctl stop server-undo.timer
+  changed_when: false
+  failed_when: false
+
+- name: Undo everything soon, unless someone keeps it
+  ansible.builtin.command: >-
+    systemd-run --collect --unit=server-undo --on-active={{ hardening_undo_after }}
+    --timer-property=AccuracySec=1s /usr/local/sbin/server-undo
+  changed_when: true
+
+- name: SSH reads its settings
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+
+- name: Firewall on, now and after every restart
+  ansible.builtin.systemd_service:
+    name: job-radar-firewall
+    state: restarted
+    enabled: true
+    daemon_reload: true
+
+# From another machine, a new connection proves that signing in still works. On the machine
+# itself nothing proves that, so there a person does it: make server-keep.
+- name: Sign in again, then keep the rules
+  ansible.builtin.include_tasks: sign-in-again.yml
+  when: ansible_connection | default('ssh') != 'local'

@@ -25,7 +25,7 @@ K8S_VERSION  := 1.37.4
 K8S_SCHEMAS  := https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936
 CRD_SCHEMAS  := https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry discover-boards scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test k8s-barman-cloud k8s-seal-backups backup-now restore-test-r2 restore-test-b2 tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry discover-boards scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test k8s-barman-cloud k8s-seal-backups backup-now restore-test-r2 restore-test-b2 server-check server-harden server-keep server-undo tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -331,6 +331,23 @@ restore-test-r2:
 
 restore-test-b2:
 	@bash deploy/backup/restore-b2.sh
+
+# Server security (deploy/ansible). SERVER=name picks inventory/name.yml; "local" is this machine.
+SERVER ?= local
+HARDEN  = cd deploy/ansible && ansible-playbook -i inventory/$(SERVER).yml playbooks/harden.yml
+
+server-check: # what would change; changes nothing
+	$(HARDEN) --check --diff
+
+server-harden:
+	$(HARDEN)
+
+# On the server itself. Without this, SSH and the firewall go back to what they were after 10 minutes.
+server-keep:
+	@sudo systemctl stop server-undo.timer && echo "Kept: the SSH and firewall rules stay"
+
+server-undo:
+	sudo /usr/local/sbin/server-undo
 
 k8s-open:
 	@echo "Site: http://localhost:8080   Emails: http://localhost:8025   (Ctrl+C to stop)"

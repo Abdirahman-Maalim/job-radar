@@ -2,6 +2,8 @@
 
 ## Ansible (`deploy/ansible`)
 
+### k3s (`playbooks/k3s.yml`)
+
 Installs k3s on a server: a pinned version, with the binary checked against the release's
 SHA-256 list. Traefik and ServiceLB are disabled (traffic arrives through Cloudflare Tunnel),
 secrets are encrypted at rest, and the kubeconfig is readable only by the admin user.
@@ -20,6 +22,30 @@ current stable version:
 ```bash
 curl -s -o /dev/null -w '%{redirect_url}\n' https://update.k3s.io/v1-release/channels/stable
 ```
+### Server security (`playbooks/harden.yml`)
+
+```bash
+make server-check    # what would change
+make server-harden   # do it
+make server-keep     # after signing in from another window
+```
+
+| What | How |
+|---|---|
+| SSH | Keys only, one user, no root. Tunnels only to the server's own ports |
+| Firewall | Only port 22 is open, also when a container publishes a port. One address may open 10 SSH connections a minute |
+| Updates | Ubuntu's security updates install every day; the server restarts at 02:30 when a new kernel needs it (not on the local VM) |
+| Kernel | Ignores route changes from neighbours; hides kernel messages and addresses from programs without root rights |
+
+**It can't lock you out for good.** It stops before changing anything if the user has no SSH key. The SSH
+and firewall rules undo themselves after 10 minutes unless they are kept: on another machine
+Ansible does that after signing in again, on this machine `make server-keep` does. By hand: `make server-undo`.
+
+The rules are in their own nftables table, `job_radar`, so they and Kubernetes don't touch each
+other's. See what they dropped: `sudo nft list chain inet job_radar incoming`.
+
+To open a port, add it to `hardening_open_tcp_ports` in the server's inventory.
+
 ## Kubernetes (`deploy/k8s`)
 
 `base/` is the same everywhere; `overlays/` holds what differs per environment.
