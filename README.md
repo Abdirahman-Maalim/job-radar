@@ -41,7 +41,7 @@ After a paid plan ends, extra pairs stay saved but unused until the user upgrade
 | Service | What it does |
 |---|---|
 | `cmd/api` | The website (pages embedded in the binary) and its API: sign-up with double opt-in, confirm, unsubscribe, settings, payments; daily clean-up of old data |
-| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode, countries from the location, work type), closes jobs that disappear |
+| `cmd/scanner` | Reads each company's ATS board, classifies every job (languages, service type, work mode, countries from the location, work type), stores the language jobs and closes those that disappear |
 | `cmd/matcher` | Matches open jobs to active subscribers by language, service, work mode, work type and location; new subscribers get the last 30 days in two welcome emails |
 | `cmd/notifier` | Emails due matches as a digest, several users at a time; a short lease keeps two copies from emailing the same user at once |
 | `cmd/discover` | Finds which ATS a company uses (careers-page links first, then name guesses) and prints SQL to review |
@@ -73,7 +73,7 @@ served from our own domain, so no font service sees our visitors.
 after a release no browser mixes a new page with a script it kept from the old one.
 
 **Home page:** the two language boxes at the top fill in the sign-up form further down. The page
-says "over 100 companies"; a test counts the companies in `db/seed` and fails if that stops being
+says "over 200 companies"; a test counts the companies in `db/seed` and fails if that stops being
 true. Free members get new jobs after `FREE_DELIVERY_DELAY`, so the page promises hourly checks
 and not hourly emails.
 
@@ -170,6 +170,7 @@ make notify                 # send the due emails (see them at localhost:8025)
 | `make test-integration` | Database tests against your local Postgres, as the real roles |
 | `make sec` | Vulnerability, lint, security and secret scans |
 | `make discover` | Find ATS boards for the companies in `db/seed/watchlist.txt` (`LIST=db/seed/watchlist-more.txt` for the longer list) |
+| `make discover-boards` | Read about 34,000 public job boards and list the companies that hire for language work |
 | `make reclassify` | Re-run the classifier over stored jobs after improving its rules |
 | `make db-status` | Show applied migrations |
 

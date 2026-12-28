@@ -24,6 +24,9 @@ type Scanner struct {
 	Pause time.Duration
 }
 
+// slowPause is how many pauses a system needs that refuses callers at the normal pace.
+var slowPause = map[string]time.Duration{"workable": 5}
+
 // RunOnce scans every active company once.
 func (s *Scanner) RunOnce(ctx context.Context) {
 	start := time.Now()
@@ -75,6 +78,7 @@ func scanAll(ctx context.Context, companies []Company, workers int, pause time.D
 		wg.Add(1)
 		go func(queue []Company) {
 			defer wg.Done()
+			pause := pause * max(slowPause[queue[0].ATS], 1)
 			for i, c := range queue {
 				if i > 0 {
 					select { // pause without holding a slot, so other systems keep going
@@ -118,7 +122,7 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 		return
 	}
 	clean := make([]jobs.Job, 0, len(found))
-	skipped, languageJobs := 0, 0
+	skipped := 0
 	for _, j := range found {
 		cj, err := j.Clean()
 		if err != nil {
@@ -126,12 +130,12 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 			continue
 		}
 		cj = classify.Apply(cj)
+		if len(cj.ServiceTypes) == 0 {
+			continue // not language work: nobody is ever sent it, so it isn't stored
+		}
 		if isBoard(c.ATS) && len(cj.Countries) == 0 {
 			// A country's job board lists jobs in that country when the place says nothing more.
 			cj.Countries = []string{strings.ToUpper(c.Slug)}
-		}
-		if len(cj.ServiceTypes) > 0 {
-			languageJobs++
 		}
 		clean = append(clean, cj)
 	}
@@ -148,5 +152,5 @@ func (s *Scanner) scanCompany(ctx context.Context, c Company) {
 			"company", c.Name, "ats", c.ATS, "found", len(found), "wait", MassCloseWait.String())
 	}
 	s.Logger.Info("company scanned", "company", c.Name, "ats", c.ATS, "found", len(found),
-		"language_jobs", languageJobs, "new", added, "closed", closed, "skipped", skipped)
+		"language_jobs", len(clean), "new", added, "closed", closed, "skipped", skipped)
 }

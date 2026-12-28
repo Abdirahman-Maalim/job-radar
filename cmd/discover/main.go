@@ -43,6 +43,7 @@ func run(logger *slog.Logger) error {
 	retryFile := flag.String("retry-file", "", "also write the companies that could not be checked here, in watch-list format")
 	pauseAfter := flag.Int("pause-after", 3, "stop probing an ATS after this many unclear answers in a row (0 = never)")
 	linksOnly := flag.Bool("links-only", false, "only follow links on careers pages; skip the name guesses (fast)")
+	sweepDir := flag.String("sweep", "", "read every board in this folder's boards.csv and boards.json, and keep those with language jobs")
 	only := flag.String("only", "", "ask just this ATS, e.g. workable: for a retry after it refused")
 	flag.Parse()
 	if *workers < 1 || *workers > 8 {
@@ -50,6 +51,10 @@ func run(logger *slog.Logger) error {
 	}
 	if *perSecond < 0.2 || *perSecond > 10 {
 		return errors.New("-rate must be between 0.2 and 10")
+	}
+
+	if *sweepDir != "" {
+		return sweep(logger, *sweepDir, *perSecond)
 	}
 
 	list, err := readList(*in)
@@ -80,20 +85,7 @@ func run(logger *slog.Logger) error {
 		OnPause: func(ats string) {
 			logger.Warn("ats paused for the rest of this run: it keeps refusing; its companies go on the retry list", "ats", ats)
 		},
-		Sources: map[string]sources.Source{
-			"greenhouse":      sources.Greenhouse{Client: client},
-			"lever":           sources.Lever{Client: client},
-			"ashby":           sources.Ashby{Client: client},
-			"workable":        sources.Workable{Client: client},
-			"recruitee":       sources.Recruitee{Client: client},
-			"breezy":          sources.Breezy{Client: client},
-			"bamboohr":        sources.BambooHR{Client: client},
-			"teamtailor":      sources.Teamtailor{Client: client},
-			"personio":        sources.Personio{Client: client},
-			"workday":         sources.Workday{Client: client},
-			"ukg":             sources.UKG{Client: client},
-			"smartrecruiters": sources.SmartRecruiters{Client: client},
-		},
+		Sources: allSources(client),
 	}
 
 	if *only != "" {
@@ -166,6 +158,23 @@ feed:
 		return errors.New("interrupted: partial results written")
 	}
 	return nil
+}
+
+func allSources(client *sources.Client) map[string]sources.Source {
+	return map[string]sources.Source{
+		"greenhouse":      sources.Greenhouse{Client: client},
+		"lever":           sources.Lever{Client: client},
+		"ashby":           sources.Ashby{Client: client},
+		"workable":        sources.Workable{Client: client},
+		"recruitee":       sources.Recruitee{Client: client},
+		"breezy":          sources.Breezy{Client: client},
+		"bamboohr":        sources.BambooHR{Client: client},
+		"teamtailor":      sources.Teamtailor{Client: client},
+		"personio":        sources.Personio{Client: client},
+		"workday":         sources.Workday{Client: client},
+		"ukg":             sources.UKG{Client: client},
+		"smartrecruiters": sources.SmartRecruiters{Client: client},
+	}
 }
 
 // readList parses "Company name | website" lines; the website is optional and

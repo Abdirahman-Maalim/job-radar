@@ -55,6 +55,7 @@ metadata:
   annotations: { argocd.argoproj.io/sync-wave: "2" } # after the migrations
 spec:
   schedule: "40 1 * * *"
+  timeZone: Etc/UTC # otherwise the server's own time zone decides
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 43200
   successfulJobsHistoryLimit: 1

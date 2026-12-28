@@ -47,7 +47,7 @@ func (s *Store) ActiveCompanies(ctx context.Context, ats []string) ([]Company, e
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Company])
 }
 
-// SaveJobs stores one company's complete, successful scan and closes jobs that disappeared.
+// SaveJobs stores the language jobs of one company's complete, successful scan and closes jobs that disappeared.
 // A job is one posting on one source, (source, external_id): a new posting is added, and
 // a known one gets its current title, link, text and classification, so an employer's
 // edits reach the next alert. Two postings with the same title and place are two jobs.
@@ -84,7 +84,10 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 					url           = EXCLUDED.url,
 					title         = EXCLUDED.title,
 					location      = EXCLUDED.location,
-					description   = EXCLUDED.description,
+					-- The stored text again when it's the same, so Postgres doesn't write it anew
+					-- every hour: each write also goes to the backups.
+					description   = CASE WHEN jobs.description IS NOT DISTINCT FROM EXCLUDED.description
+					                     THEN jobs.description ELSE EXCLUDED.description END,
 					fingerprint   = EXCLUDED.fingerprint,
 					work_mode     = EXCLUDED.work_mode,
 					-- The earliest date seen: Workday's "30+ Days Ago" must not creep forward.
@@ -127,6 +130,14 @@ func (s *Store) SaveJobs(ctx context.Context, c Company, list []jobs.Job) (added
 		if _, err := tx.Exec(ctx, `
 			UPDATE jobs SET closed_at = now()
 			WHERE source = ANY($1) AND closed_at IS NULL AND fingerprint = ANY($2)`, boardSources, fps); err != nil {
+			return err
+		}
+
+		// Other work, stored before the scanner kept only language jobs: it must not count
+		// as missing below.
+		if _, err := tx.Exec(ctx, `
+			UPDATE jobs SET closed_at = now()
+			WHERE company_id = $1 AND closed_at IS NULL AND service_types = '{}'`, c.ID); err != nil {
 			return err
 		}
 

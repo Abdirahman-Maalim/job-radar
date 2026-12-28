@@ -152,8 +152,10 @@ var groups = []group{
 		{
 			ID: "second-copy", Title: "The second backup is missing", Urgent: true, For: "0s",
 			Source: logs,
-			// The export failed, or none was made in 30 hours although the server was on.
-			Query: `sum by (cluster) (count_over_time({job="events", namespace="job-radar"} |= "BackoffLimitExceeded" |= "dump-" [2h])) ` +
+			// The export failed and none worked in the same 2 hours, or none was made in 30 hours
+			// although the server was on.
+			Query: `(sum by (cluster) (count_over_time({job="events", namespace="job-radar"} |= "BackoffLimitExceeded" |= "dump-" [2h])) ` +
+				`unless sum by (cluster) (count_over_time({namespace="job-radar", container="upload"} |= "second copy uploaded" [2h]))) ` +
 				`or ((sum by (cluster) (count_over_time({namespace="job-radar", container="matcher"} |= "match finished" [30h])) > 330) ` +
 				`unless sum by (cluster) (count_over_time({namespace="job-radar", container="upload"} |= "second copy uploaded" [30h])))`,
 			Summary: "The nightly export to Backblaze B2 failed. The main backup is separate and may be fine.",

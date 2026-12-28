@@ -58,6 +58,20 @@ func TestScanAllNeverHitsOneSystemTwiceAtOnce(t *testing.T) {
 	}
 }
 
+func TestScanAllWaitsLongerOnWorkable(t *testing.T) {
+	took := func(ats string) time.Duration {
+		start := time.Now()
+		scanAll(context.Background(), []Company{{ATS: ats}, {ATS: ats}}, 1, 20*time.Millisecond, func(Company) {})
+		return time.Since(start)
+	}
+	if d := took("workable"); d < 100*time.Millisecond {
+		t.Errorf("workable: waited %v, want 5 pauses", d)
+	}
+	if d := took("lever"); d < 20*time.Millisecond {
+		t.Errorf("lever: waited %v, want 1 pause", d)
+	}
+}
+
 func TestScanAllStopsWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var n int

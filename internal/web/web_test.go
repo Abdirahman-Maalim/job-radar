@@ -100,10 +100,10 @@ func TestSignupAndSettingsOfferTheSameChoices(t *testing.T) {
 	}
 }
 
-// The home page says "over 100 companies": the seed files must keep that true.
+// The home page says "over 200 companies": the seed files must keep that true.
 func TestHomePageClaims(t *testing.T) {
 	home := get(serve(t, Site{Name: "TJ", FreePairs: 1, PaidPairs: 6}), "/").Body.String()
-	for _, want := range []string{"over 100 companies", "<li>1 language pair</li>", `id="start-from"`, `id="start-into"`} {
+	for _, want := range []string{"over 200 companies", "<li>1 language pair</li>", `id="start-from"`, `id="start-into"`} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page: %q missing", want)
 		}
@@ -124,8 +124,8 @@ func TestHomePageClaims(t *testing.T) {
 			names[strings.ToLower(m[1])] = true
 		}
 	}
-	if len(names) <= 100 {
-		t.Errorf("db/seed has %d companies, but the home page says over 100", len(names))
+	if len(names) <= 200 {
+		t.Errorf("db/seed has %d companies, but the home page says over 200", len(names))
 	}
 }
 

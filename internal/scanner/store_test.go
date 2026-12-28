@@ -56,7 +56,8 @@ func testCompanyOn(t *testing.T, owner *pgxpool.Pool, ats string) Company {
 
 func job(c Company, id, title string) jobs.Job {
 	return jobs.Job{Source: "greenhouse", ExternalID: c.Slug + "-" + id, CompanyName: c.Name,
-		URL: "https://example.com/jobs/" + id, Title: title, Location: "Remote", WorkMode: "remote"}
+		URL: "https://example.com/jobs/" + id, Title: title, Location: "Remote", WorkMode: "remote",
+		ServiceTypes: []string{"interpreting"}}
 }
 
 func TestSaveJobsKeepsPostingsWithTheSameTitle(t *testing.T) {
@@ -126,6 +127,35 @@ func TestSaveJobsUpdatesClosesAndReopens(t *testing.T) {
 	}
 }
 
+func TestSaveJobsClosesOldNonLanguageJobs(t *testing.T) {
+	owner, scanner := testPools(t)
+	c := testCompany(t, owner)
+	ctx := context.Background()
+	// More than massCloseMinOpen jobs of other work, as earlier versions stored them.
+	if _, err := owner.Exec(ctx, `
+		INSERT INTO jobs (company_id, company_name, source, external_id, url, title, fingerprint, work_mode)
+		SELECT $1, $2::text, 'greenhouse', $3::text || '-other-' || n, 'https://example.com', 'Accountant',
+		       sha256(($3::text || n)::bytea), 'remote'
+		FROM generate_series(1, 20) n`, c.ID, c.Name, c.Slug); err != nil {
+		t.Fatal(err)
+	}
+	_, _, suspicious, err := NewStore(scanner).SaveJobs(ctx, c, []jobs.Job{job(c, "1", "Somali Interpreter")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if suspicious {
+		t.Error("jobs of other work must not look like a mass closure")
+	}
+	var open string
+	if err := owner.QueryRow(ctx, `SELECT string_agg(title, ',') FROM jobs WHERE company_id = $1 AND closed_at IS NULL`,
+		c.ID).Scan(&open); err != nil {
+		t.Fatal(err)
+	}
+	if open != "Somali Interpreter" {
+		t.Errorf("open jobs: %s", open)
+	}
+}
+
 func TestSaveJobsDoesNotTrustAScanThatLostMostJobs(t *testing.T) {
 	owner, pool := testPools(t)
 	c := testCompany(t, owner)
@@ -173,7 +203,8 @@ func TestBoardJobsAreNotDuplicatedAndCloseSlowly(t *testing.T) {
 	// A board lists the employer's jobs under the employer's name.
 	boardJob := func(id, title string) jobs.Job {
 		return jobs.Job{Source: "jooble", ExternalID: board.Slug + "-" + id, CompanyName: employer.Name,
-			URL: "https://jooble.org/desc/" + id, Title: title, Location: "Remote", WorkMode: "remote"}
+			URL: "https://jooble.org/desc/" + id, Title: title, Location: "Remote", WorkMode: "remote",
+			ServiceTypes: []string{"interpreting"}}
 	}
 	open := func(source string) (n int) {
 		t.Helper()
