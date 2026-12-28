@@ -91,7 +91,7 @@ jobs:
           - 1025:1025
           - 8025:8025
       postgres:
-        image: postgres:17.12
+        image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
         env:
           POSTGRES_USER: jobradar
           POSTGRES_DB: jobradar
@@ -152,6 +152,20 @@ jobs:
             echo "FAIL: jobradar_app was able to create a table"; exit 1
           fi
           echo "OK: jobradar_app cannot drop or create tables"
+
+      - name: The app role cannot touch jobs, companies or recorded payments
+        env:
+          PGUSER: jobradar_app
+          PGPASSWORD: ci-throwaway-app
+        run: |
+          for q in "UPDATE jobs SET url = 'https://example.com'" 'DELETE FROM jobs' 'SELECT 1 FROM companies' \
+                   'UPDATE payments SET amount = 1' 'DELETE FROM payments' 'SELECT amount FROM payments' 'SELECT 1 FROM goose_db_version'; do
+            if psql -v ON_ERROR_STOP=1 -c "$q;" 2>/dev/null; then
+              echo "FAIL: jobradar_app could run: $q"; exit 1
+            fi
+          done
+          echo "OK: jobradar_app is limited to what the website needs"
+
       - name: The scanner role cannot read user data
         env:
           PGUSER: jobradar_scanner

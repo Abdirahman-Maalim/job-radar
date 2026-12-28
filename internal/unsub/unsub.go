@@ -47,24 +47,35 @@ func mac(secret []byte, userID string) []byte {
 type Handler struct {
 	Pool   *pgxpool.Pool
 	Secret []byte
-	Logger *slog.Logger
+	// The key before the last change, or nil: links in old emails must keep working. Only
+	// unsubscribing accepts it; settings links are asked for again.
+	PreviousSecret []byte
+	Logger         *slog.Logger
 }
 
 // Unsubscribe handles POST /api/unsubscribe?token=... (RFC 8058 one-click).
 // Mail providers POST "List-Unsubscribe=One-Click"; the body is ignored.
 // The answer is the same whether or not the user exists, so links can't be used to probe accounts.
 func (h *Handler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
-	userID, ok := Verify(h.Secret, r.URL.Query().Get("token"))
+	token := r.URL.Query().Get("token")
+	userID, ok := Verify(h.Secret, token)
+	if !ok && len(h.PreviousSecret) > 0 {
+		userID, ok = Verify(h.PreviousSecret, token)
+	}
 	if !ok {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "this link is invalid"})
 		return
 	}
-	if _, err := h.Pool.Exec(r.Context(), `
+	tag, err := h.Pool.Exec(r.Context(), `
 		UPDATE users SET status = 'unsubscribed', updated_at = now()
-		WHERE id = $1 AND status = 'active'`, userID); err != nil {
+		WHERE id = $1 AND status = 'active'`, userID)
+	if err != nil {
 		h.Logger.Error("unsubscribe failed", "err", err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
+	}
+	if tag.RowsAffected() == 1 {
+		h.Logger.Info("alerts stopped", "user_id", userID) // read after restoring a backup (deploy/README.md)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "unsubscribed"})
 }

@@ -90,7 +90,7 @@ belongs to the country given at sign-up.
 
 **My alerts** (`/manage`) opens from the link in every alert email. People change their
 languages and settings, go instant or add M-Pesa time, update or cancel their card on Paystack,
-stop or restart alerts, and delete all their data. There are no accounts or passwords: the
+stop or restart alerts, and ask for the link that deletes their account. There are no accounts or passwords: the
 signed link is the key, it lives only in the page's memory, and anyone without one can ask for
 a fresh link by email (the answer never shows whether an address is subscribed).
 
@@ -132,8 +132,10 @@ row in `companies`, scanned every few hours to stay inside the free plans' daily
   escapes them, and only `http(s)` links can become clickable. The person's own name never
   appears in an email, so nobody can use the sign-up form to put their text in front of others.
 - **Self-service without accounts.** Every alert email has a signed "manage" link that expires
-  after 30 days and is signed for a different purpose than unsubscribe links. It goes in an
-  `Authorization` header, never in a URL the server logs. Deleting your data is immediate and complete.
+  after 7 days and is signed for a different purpose than unsubscribe links. It goes in an
+  `Authorization` header, never in a URL the server logs. Deleting an account takes a second
+  link, emailed on request and valid for one hour. It removes the account
+  from the live database at once; backups expire after about 30 days.
 - **SSRF protection.** Outbound requests can only reach public IPs on ports 80 and 443;
   ATS slugs and websites are validated before any request.
 - **Data minimization.** Unconfirmed sign-ups, used tokens and old matches are deleted on a schedule.
@@ -218,7 +220,8 @@ Production runs on k3s. See [deploy/README.md](deploy/README.md).
 | POST | `/api/manage/link` | Email a fresh "manage your alerts" link (same answer for any address) |
 | GET | `/api/preferences` | See your settings (`Authorization: Bearer <link token>`) |
 | PUT | `/api/preferences` | Change them; validated exactly like sign-up |
-| DELETE | `/api/account` | Delete everything about you, immediately (cancel a card subscription first) |
+| POST | `/api/account/delete-link` | Email a link that deletes the account (settings token; cancel a card subscription first) |
+| DELETE | `/api/account` | Delete everything about you, with the token from that email |
 | POST | `/api/billing/checkout` | Start paying: `{"interval": "month"\|"year", "method": "card"\|"mobile_money"}`, answers Paystack's checkout URL |
 | POST | `/api/billing/manage` | Link to Paystack's page to update the card or cancel |
 | POST | `/api/webhooks/paystack` | Paystack events, signature-checked |

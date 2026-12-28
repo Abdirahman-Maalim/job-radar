@@ -65,3 +65,22 @@ func TestLimitBodyRejectsLargeBody(t *testing.T) {
 		t.Errorf("got %d, want 413", rec.Code)
 	}
 }
+
+// Tokens travel in the query string and the Authorization header: neither may reach the logs.
+func TestRequestLogHoldsNoTokens(t *testing.T) {
+	var out strings.Builder
+	logger := slog.New(slog.NewJSONHandler(&out, nil))
+	h := RequestLog(logger)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	req := httptest.NewRequest(http.MethodPost, "/api/unsubscribe?token=query-secret", strings.NewReader(`{"email":"amina@example.com"}`))
+	req.Header.Set("Authorization", "Bearer header-secret")
+	req.Header.Set("X-Paystack-Signature", "signature-secret")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if !strings.Contains(out.String(), "/api/unsubscribe") {
+		t.Fatalf("no log line: %s", out.String())
+	}
+	for _, bad := range []string{"secret", "amina"} {
+		if strings.Contains(out.String(), bad) {
+			t.Errorf("the log holds %q: %s", bad, out.String())
+		}
+	}
+}

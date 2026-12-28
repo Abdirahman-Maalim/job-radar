@@ -416,7 +416,7 @@ func TestCardSubscriptionLifecycle(t *testing.T) {
 	mh := &manage.Handler{Pool: h.Pool, Secret: secret, Logger: h.Logger}
 	del := func() int {
 		req := httptest.NewRequest("DELETE", "/", nil)
-		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("Authorization", "Bearer "+manage.SignDelete(secret, id, time.Now().Add(time.Hour)))
 		rec := httptest.NewRecorder()
 		mh.Delete(rec, req)
 		return rec.Code
@@ -468,5 +468,96 @@ func TestEventForAnUnknownSubscriptionIsRetried(t *testing.T) {
 	}
 	if rec := webhook(h, body); rec.Code != http.StatusInternalServerError {
 		t.Fatalf("retry was swallowed: %d", rec.Code)
+	}
+}
+
+func TestReturnedMoneyEndsThePaidTime(t *testing.T) {
+	owner, h, fake := setup(t)
+	email, id := activeUser(t, owner, h, "KE")
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	pay := func(ref string) {
+		fake.addTx(ref, map[string]any{"status": "success", "amount": 65000, "currency": "KES", "channel": "mobile_money",
+			"paid_at": time.Now().Format(time.RFC3339), "customer": map[string]string{"email": email},
+			"metadata": map[string]string{"user_id": id, "interval": "month", "method": "mobile_money"}})
+		if rec := webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref)); rec.Code != http.StatusOK {
+			t.Fatalf("charge: %d", rec.Code)
+		}
+		t.Cleanup(func() { _, _ = owner.Exec(context.Background(), `DELETE FROM payments WHERE reference = $1`, ref) })
+	}
+	status := func(ref, status string) {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		fake.txs[ref]["status"] = status
+	}
+	ref := "jr-back" + suffix
+	pay(ref)
+	paid := paidUntil(t, owner, id)
+
+	// A dispute was opened, or part was refunded: nothing is taken away yet.
+	for _, body := range []string{
+		`{"event":"charge.dispute.create","data":{"transaction":{"reference":%q}}}`,
+		`{"event":"refund.processed","data":{"transaction_reference":%q}}`,
+	} {
+		if rec := webhook(h, fmt.Sprintf(body, ref)); rec.Code != http.StatusOK || !paidUntil(t, owner, id).Equal(paid) {
+			t.Fatalf("%s: %d, paid until %v", body, rec.Code, paidUntil(t, owner, id))
+		}
+	}
+	// Paystack says the payment was returned: the time it bought ends. Twice is fine.
+	status(ref, "reversed")
+	for range 2 {
+		if rec := webhook(h, fmt.Sprintf(`{"event":"refund.processed","data":{"transaction_reference":%q}}`, ref)); rec.Code != http.StatusOK {
+			t.Fatalf("refund: %d %s", rec.Code, rec.Body)
+		}
+		if paidUntil(t, owner, id).After(time.Now().Add(time.Second)) {
+			t.Fatal("still paid after the refund")
+		}
+	}
+	// A late "charge.success" for the returned payment gives nothing back.
+	if rec := webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref)); rec.Code != http.StatusOK || paidUntil(t, owner, id).After(time.Now().Add(time.Second)) {
+		t.Errorf("a returned payment was granted again")
+	}
+	// Events that name no payment are answered, not retried for days.
+	if rec := webhook(h, `{"event":"refund.processed","data":{"transaction":12345}}`); rec.Code != http.StatusOK {
+		t.Errorf("refund without a reference: %d", rec.Code)
+	}
+}
+
+func TestReturningAnOldCardPaymentKeepsTheCurrentTime(t *testing.T) {
+	owner, h, fake := setup(t)
+	email, id := activeUser(t, owner, h, "UG")
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	customer := map[string]string{"email": email, "customer_code": "CUS_back" + suffix}
+	old, current := "jr-old"+suffix, "jr-new"+suffix
+	for ref, at := range map[string]time.Time{old: time.Now().AddDate(0, -2, 0), current: time.Now()} {
+		fake.addTx(ref, map[string]any{"status": "success", "amount": 500, "currency": "USD", "channel": "card",
+			"paid_at": at.Format(time.RFC3339), "plan": map[string]string{"plan_code": "PLN_testmonth1"}, "customer": customer,
+			"metadata": map[string]string{"user_id": id}})
+		if rec := webhook(h, fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q}}`, ref)); rec.Code != http.StatusOK {
+			t.Fatalf("charge: %d", rec.Code)
+		}
+		t.Cleanup(func() { _, _ = owner.Exec(context.Background(), `DELETE FROM payments WHERE reference = $1`, ref) })
+	}
+	// Paid, but Paystack's subscription code hasn't arrived: the account can't be deleted yet,
+	// or the card would keep being charged for nobody.
+	var renewing bool
+	if err := owner.QueryRow(context.Background(), manage.RenewingSQL, id).Scan(&renewing); err != nil || !renewing {
+		t.Errorf("a card payment without a code yet must count as renewing: %v", err)
+	}
+	paid := paidUntil(t, owner, id)
+	refund := func(ref string) {
+		fake.mu.Lock()
+		fake.txs[ref]["status"] = "reversed"
+		fake.mu.Unlock()
+		if rec := webhook(h, fmt.Sprintf(`{"event":"refund.processed","data":{"transaction_reference":%q}}`, ref)); rec.Code != http.StatusOK {
+			t.Fatalf("refund: %d %s", rec.Code, rec.Body)
+		}
+	}
+	refund(old)
+	if !paidUntil(t, owner, id).Equal(paid) {
+		t.Error("refunding an old month ended the current one")
+	}
+	refund(current)
+	if paidUntil(t, owner, id).After(time.Now().Add(time.Second)) {
+		t.Error("still paid after the current month was refunded")
 	}
 }

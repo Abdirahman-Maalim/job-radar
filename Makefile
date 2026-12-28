@@ -217,7 +217,7 @@ k8s-images: images
 	@for t in $(IMAGES); do docker save job-radar-$$t:dev | sudo k3s ctr images import - >/dev/null || exit 1; echo "loaded job-radar-$$t:dev"; done
 
 # Encrypts these .env values with this cluster's public key. Only the encrypted file is written.
-SEALED_KEYS := UNSUBSCRIBE_SECRET SMTP_USERNAME SMTP_PASSWORD PAYSTACK_SECRET_KEY PAYSTACK_PLAN_MONTHLY PAYSTACK_PLAN_YEARLY JOOBLE_KEYS ADZUNA_APP_ID ADZUNA_APP_KEY
+SEALED_KEYS := UNSUBSCRIBE_SECRET UNSUBSCRIBE_SECRET_PREVIOUS SMTP_USERNAME SMTP_PASSWORD PAYSTACK_SECRET_KEY PAYSTACK_PLAN_MONTHLY PAYSTACK_PLAN_YEARLY JOOBLE_KEYS ADZUNA_APP_ID ADZUNA_APP_KEY
 SEALED_FILE := deploy/k8s/overlays/local/app-secrets.yaml
 
 k8s-seal:

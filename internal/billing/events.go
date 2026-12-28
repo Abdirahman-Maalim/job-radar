@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -29,6 +30,25 @@ type eventData struct {
 	Subscription struct { // invoice events
 		SubscriptionCode string `json:"subscription_code"`
 	} `json:"subscription"`
+	TransactionReference string          `json:"transaction_reference"` // refund events
+	Transaction          json.RawMessage `json:"transaction"`           // dispute events: the payment
+}
+
+// paymentReference is the payment a refund or dispute is about; "" if the event names none.
+func (d eventData) paymentReference() string {
+	ref := d.TransactionReference
+	if ref == "" {
+		var t struct {
+			Reference string `json:"reference"`
+		}
+		if json.Unmarshal(d.Transaction, &t) == nil {
+			ref = t.Reference
+		}
+	}
+	if !refRe.MatchString(ref) {
+		return ""
+	}
+	return ref
 }
 
 var (
@@ -78,6 +98,8 @@ func (h *Handler) apply(ctx context.Context, ev event) error {
 	case "invoice.payment_failed":
 		// Not paid: they stay paid until paid_until (plus grace) runs out, then drop to free.
 		return h.setSubscriptionStatus(ctx, ev.Event, d.Subscription.SubscriptionCode, "attention", false)
+	case "refund.processed", "refund.failed", "charge.dispute.create", "charge.dispute.resolve":
+		return h.moneyBack(ctx, ev.Event, d.paymentReference())
 	default:
 		return nil // not an event job-radar uses
 	}
@@ -197,6 +219,54 @@ func (h *Handler) chargeSuccess(ctx context.Context, reference string) error {
 			userID, "pay:"+reference, months(interval), paidAt)
 		return err
 	})
+}
+
+// moneyBack handles refunds and disputes. Every one is logged as an error, so a person looks
+// at it. The paid plan ends only when Paystack itself says the whole payment was returned, and
+// only the time that payment bought.
+func (h *Handler) moneyBack(ctx context.Context, name, reference string) error {
+	if reference == "" {
+		h.Logger.Error("paystack webhook: refund or dispute without a reference; look in Paystack", "event", name)
+		return nil
+	}
+	t, err := h.Paystack.Verify(ctx, reference)
+	if err != nil {
+		return err
+	}
+	if t.Status != "reversed" || t.Reference != reference {
+		h.Logger.Error("paystack webhook: refund or dispute; the paid plan stays for now",
+			"event", name, "reference", reference, "status", t.Status)
+		return nil
+	}
+	return pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
+		if ok, err := firstTime(ctx, tx, "reversed:"+reference); err != nil || !ok {
+			return err
+		}
+		// M-Pesa: the payment has a row of its own. Card: the row is shared by every renewal, so
+		// it ends only if this payment is the one that paid for the time now running.
+		providerID, latest := "pay:"+reference, time.Time{}
+		if t.Plan.Code != "" {
+			providerID = t.Customer.CustomerCode + ":" + t.Plan.Code
+			latest = t.PaidAt.AddDate(0, months(h.intervalOfPlan(t.Plan.Code)), 0).Add(cardGrace + 3*24*time.Hour)
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE subscriptions SET paid_until = least(paid_until, now()), updated_at = now()
+			WHERE provider = 'paystack' AND provider_id = $1 AND ($2::timestamptz IS NULL OR paid_until <= $2)`,
+			providerID, nullTime(latest))
+		if err != nil {
+			return err
+		}
+		h.Logger.Error("paystack webhook: payment returned to the customer; cancel their card subscription in Paystack if it still renews",
+			"event", name, "reference", reference, "plan_ended", tag.RowsAffected() == 1)
+		return nil
+	})
+}
+
+func nullTime(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t
 }
 
 func (h *Handler) subscriptionCreated(ctx context.Context, d eventData) error {

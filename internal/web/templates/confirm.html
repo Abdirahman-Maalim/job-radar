@@ -2,8 +2,12 @@
 <section class="page"><div class="wrap narrow">
   <div class="card" id="confirm-card">
     <div id="confirm-status" role="status" aria-live="polite">
-      <h1>Confirming your email…</h1>
+      <h1>Turn on your job alerts?</h1>
+      <p>We'll email you the jobs you chose. You can change or stop them any time.</p>
     </div>
+    <p class="err err-form" id="confirm-error" role="alert"></p>
+    <!-- A button, not automatic: email scanners open links, and must not confirm for anyone. -->
+    <button type="button" class="btn btn-block" id="confirm" disabled>Turn on my alerts</button>
     <div id="upgrade" hidden>
       <h2>Want jobs <em>the moment</em> we find them?</h2>
       <p>The paid plan sends new jobs instantly and covers up to {{.Site.PaidPairs}} language pairs.</p>

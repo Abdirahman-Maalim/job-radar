@@ -161,11 +161,32 @@ func TestGetAndUpdatePreferences(t *testing.T) {
 
 func TestDeleteRemovesEverything(t *testing.T) {
 	owner, app := testPools(t)
-	_, id := activeUser(t, owner, app)
-	h := newHandler(app, make(chanMailer, 1))
+	email, id := activeUser(t, owner, app)
+	mailer := make(chanMailer, 1)
+	h := newHandler(app, mailer)
 	tok := Sign(secret, id, time.Now().Add(time.Hour))
 
-	if rec := call(h.Delete, "DELETE", tok, ""); rec.Code != http.StatusOK {
+	// The settings link, which anyone who got a forwarded email has, deletes nothing.
+	if rec := call(h.Delete, "DELETE", tok, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("DELETE with a settings token: %d", rec.Code)
+	}
+	// It only sends another link to the owner's address.
+	if rec := call(h.DeleteLink, "POST", tok, ""); rec.Code != http.StatusAccepted {
+		t.Fatalf("delete link: %d %s", rec.Code, rec.Body)
+	}
+	m := <-mailer
+	if m.To != email {
+		t.Fatalf("sent to %s", m.To)
+	}
+	_, delTok, _ := strings.Cut(m.Body, "/delete#token=")
+	delTok, _, _ = strings.Cut(delTok, "\n")
+	if !strings.Contains(m.HTML, delTok) {
+		t.Error("the HTML version has no link")
+	}
+	if rec := call(h.Get, "GET", delTok, ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the delete token opened the settings: %d", rec.Code)
+	}
+	if rec := call(h.Delete, "DELETE", delTok, ""); rec.Code != http.StatusOK {
 		t.Fatalf("DELETE: %d %s", rec.Code, rec.Body)
 	}
 	var left int
@@ -267,5 +288,38 @@ func TestPlanLimitsLanguagePairs(t *testing.T) {
 	// A request can't make itself paid: "plan" in the body is unknown and refused.
 	if rec := call(h.Update, "PUT", tok, strings.Replace(two, `"name"`, `"plan":"paid","name"`, 1)); rec.Code != http.StatusBadRequest {
 		t.Fatalf("plan in the body: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestLinksPerDayAreLimited(t *testing.T) {
+	owner, app := testPools(t)
+	email, id := activeUser(t, owner, app)
+	mailer := make(chanMailer, 20)
+	h := newHandler(app, mailer)
+	tok := Sign(secret, id, time.Now().Add(time.Hour))
+	sent := func() int { // emails go out in the background
+		time.Sleep(100 * time.Millisecond)
+		return len(mailer)
+	}
+	age := func(d string) {
+		if _, err := owner.Exec(context.Background(), `UPDATE users SET manage_link_sent_at = now() - $2::interval WHERE id = $1`, id, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 10 { // someone keeps asking, always after the 5 minutes
+		if rec := call(h.RequestLink, "POST", "", `{"email":"`+email+`"}`); rec.Code != http.StatusAccepted {
+			t.Fatalf("the answer changed: %d", rec.Code)
+		}
+		age("6 minutes")
+	}
+	if n := sent(); n != maxLinksPerDay {
+		t.Fatalf("%d emails in a day, want %d", n, maxLinksPerDay)
+	}
+	if rec := call(h.DeleteLink, "POST", tok, ""); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("delete link over the limit: %d", rec.Code)
+	}
+	age("25 hours")
+	if rec := call(h.DeleteLink, "POST", tok, ""); rec.Code != http.StatusAccepted || sent() != maxLinksPerDay+1 {
+		t.Errorf("the next day: %d", rec.Code)
 	}
 }

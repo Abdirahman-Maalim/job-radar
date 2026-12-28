@@ -19,9 +19,10 @@ type Config struct {
 	TrustedProxyHeader string
 	Mail               MailConfig
 	UnsubscribeSecret  []byte
+	PreviousSecret     []byte         // the key before the last change (UNSUBSCRIBE_SECRET_PREVIOUS); nil if never changed
 	Billing            *BillingConfig // nil: the paid plan isn't sold (no Paystack settings)
 	SiteName           string         // shown on pages and in emails (SITE_NAME)
-	ContactEmail       string         // shown on the privacy page; optional (CONTACT_EMAIL)
+	ContactEmail       string         // shown on the privacy page (CONTACT_EMAIL)
 	// CountryHeader is the request header our proxy sets to the visitor's country, e.g.
 	// Cloudflare's CF-IPCountry (VISITOR_COUNTRY_HEADER). Only set it behind a proxy that
 	// overwrites the header, or visitors could set it themselves. It only picks wording.
@@ -85,6 +86,11 @@ func Load() (Config, error) {
 	if c.UnsubscribeSecret, err = LoadUnsubscribeSecret(); err != nil {
 		return c, err
 	}
+	if os.Getenv("UNSUBSCRIBE_SECRET_PREVIOUS") != "" {
+		if c.PreviousSecret, err = loadSecret("UNSUBSCRIBE_SECRET_PREVIOUS"); err != nil {
+			return c, err
+		}
+	}
 	if c.Billing, err = LoadBilling(env); err != nil {
 		return c, err
 	}
@@ -98,6 +104,16 @@ func Load() (Config, error) {
 	c.ContactEmail = strings.TrimSpace(os.Getenv("CONTACT_EMAIL"))
 	if c.ContactEmail != "" && !contactRe.MatchString(c.ContactEmail) {
 		return c, errors.New("CONTACT_EMAIL must be a plain email address")
+	}
+	if env != "development" {
+		// People must be able to reach someone about their data.
+		if c.ContactEmail == "" {
+			return c, errors.New("CONTACT_EMAIL is required outside development")
+		}
+		// Without it every visitor looks like the proxy, and they all share one rate limit.
+		if c.TrustedProxyHeader == "" {
+			return c, errors.New("TRUSTED_PROXY_HEADER is required outside development")
+		}
 	}
 	return c, nil
 }
@@ -187,7 +203,6 @@ func LoadMail(env string) (MailConfig, error) {
 	return m, nil
 }
 
-// LoadUnsubscribeSecret reads the key that signs unsubscribe links: at least 32 random bytes, hex-encoded.
 // LoadSiteName reads SITE_NAME, the name on pages and the sender name on emails.
 func LoadSiteName() (string, error) {
 	name := orDefault(strings.TrimSpace(os.Getenv("SITE_NAME")), "LanguageJobs")
@@ -197,10 +212,13 @@ func LoadSiteName() (string, error) {
 	return name, nil
 }
 
-func LoadUnsubscribeSecret() ([]byte, error) {
-	b, err := hex.DecodeString(os.Getenv("UNSUBSCRIBE_SECRET"))
+// LoadUnsubscribeSecret reads the key that signs the links in emails: at least 32 random bytes, hex-encoded.
+func LoadUnsubscribeSecret() ([]byte, error) { return loadSecret("UNSUBSCRIBE_SECRET") }
+
+func loadSecret(name string) ([]byte, error) {
+	b, err := hex.DecodeString(os.Getenv(name))
 	if err != nil || len(b) < 32 {
-		return nil, errors.New("UNSUBSCRIBE_SECRET must be at least 32 random bytes in hex (openssl rand -hex 32)")
+		return nil, errors.New(name + " must be at least 32 random bytes in hex (openssl rand -hex 32)")
 	}
 	return b, nil
 }

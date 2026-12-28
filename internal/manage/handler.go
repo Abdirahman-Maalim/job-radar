@@ -58,10 +58,24 @@ type Preferences struct {
 	UpgradeAvailable bool `json:"upgrade_available"`
 }
 
-// RenewingSQL is true while a user has a card subscription that will charge again.
+// RenewingSQL is true while a user has a card subscription that will charge again. A card
+// payment can arrive before Paystack's message with the subscription's code, so a paid one
+// without a code counts too. M-Pesa payments are 'prepaid' and never renew.
 const RenewingSQL = `SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = $1
-	AND provider = 'paystack' AND provider_sub_code IS NOT NULL
+	AND provider = 'paystack' AND (provider_sub_code IS NOT NULL OR paid_until > now())
 	AND status IN ('active', 'attention') AND NOT cancel_at_period_end)`
+
+// maxLinksPerDay is how many settings and delete links one address gets in a day, however
+// many different computers ask.
+const maxLinksPerDay = 5
+
+// countLinkSQL is the part of an UPDATE that counts a link; belowLimitSQL the condition for it.
+// The count starts again once no link was sent for 24 hours.
+const (
+	countLinkSQL = `manage_link_sent_at = now(), manage_links_sent =
+		CASE WHEN manage_link_sent_at > now() - interval '24 hours' THEN manage_links_sent + 1 ELSE 1 END`
+	belowLimitSQL = `(manage_link_sent_at IS NULL OR manage_link_sent_at <= now() - interval '24 hours' OR manage_links_sent < $2)`
+)
 
 var errNoAccess = map[string]string{"error": "this link is invalid or has expired"}
 
@@ -85,10 +99,11 @@ func (h *Handler) RequestLink(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	var userID string
 	err := h.Pool.QueryRow(r.Context(), `
-		UPDATE users SET manage_link_sent_at = now()
+		UPDATE users SET `+countLinkSQL+`
 		WHERE email = $1 AND status IN ('active', 'unsubscribed')
 		  AND (manage_link_sent_at IS NULL OR manage_link_sent_at < now() - interval '5 minutes')
-		RETURNING id`, email).Scan(&userID)
+		  AND `+belowLimitSQL+`
+		RETURNING id`, email, maxLinksPerDay).Scan(&userID)
 	switch {
 	case err == nil:
 		h.sendLink(email, userID)
@@ -100,13 +115,18 @@ func (h *Handler) RequestLink(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) sendLink(email, userID string) {
 	link := h.BaseURL + "/manage#token=" + Sign(h.Secret, userID, h.now().Add(RequestLinkTTL))
-	msg := mail.Message{To: email, Subject: "Your job alert settings", Body: "Open this link to change your job alerts or delete your data. It works for 24 hours:\n\n" +
+	msg := mail.Message{To: email, Subject: "Your job alert settings", Body: "Open this link to change your job alerts or delete your account. It works for 24 hours:\n\n" +
 		link + "\n\nIf you didn't ask for this, ignore this email. Nothing has changed.\n"}
 	html, err := emails.ManageLink(emails.LinkData{Site: emails.Site{Name: h.SiteName, BaseURL: h.BaseURL}, Link: link})
 	if err != nil {
 		h.Logger.Error("manage link email: html failed", "err", err) // the text version still goes
 	}
 	msg.HTML = html
+	h.send(userID, msg)
+}
+
+// send emails in the background, so the response time doesn't tell whether anything was sent.
+func (h *Handler) send(userID string, msg mail.Message) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -268,34 +288,87 @@ func (h *Handler) Alerts(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusUnauthorized, errNoAccess)
 		return
 	}
+	if !*req.On {
+		h.Logger.Info("alerts stopped", "user_id", id) // read after restoring a backup (deploy/README.md)
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": to})
 }
 
-// Delete handles DELETE /api/account: everything about the user is removed at once
-// (preferences, language pairs, links and matches go with it, by ON DELETE CASCADE).
-func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+// DeleteLink handles POST /api/account/delete-link: it emails a link that deletes the account.
+// A settings link comes with every alert email, and people forward those, so it isn't enough
+// to delete anything: that takes someone who can read the inbox now.
+func (h *Handler) DeleteLink(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.user(w, r)
-	if !ok {
+	if !ok || !h.mayDelete(w, r, id) {
 		return
 	}
-	// A card subscription keeps charging on Paystack's side, so it must be cancelled
-	// first (from the manage page); the paid time left is lost with the account.
+	var email string
+	err := h.Pool.QueryRow(r.Context(), `
+		UPDATE users SET `+countLinkSQL+`
+		WHERE id = $1 AND status IN ('active', 'unsubscribed') AND `+belowLimitSQL+`
+		RETURNING email`, id, maxLinksPerDay).Scan(&email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.WriteJSON(w, http.StatusTooManyRequests, map[string]string{
+			"error": "we already sent several links today; use the newest one, or try again tomorrow"})
+		return
+	}
+	if err != nil {
+		h.Logger.Error("delete link failed", "user_id", id, "err", err)
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	link := h.BaseURL + "/delete#token=" + SignDelete(h.Secret, id, h.now().Add(DeleteLinkTTL))
+	msg := mail.Message{To: email, Subject: "Delete your account?", Body: "Someone, probably you, asked to delete your account. To delete it, open this link within an hour:\n\n" +
+		link + "\n\nIf it wasn't you, ignore this email and nothing is deleted. Someone may have an email of yours with a settings link: those stop working after 7 days.\n"}
+	html, err := emails.DeleteLink(emails.LinkData{Site: emails.Site{Name: h.SiteName, BaseURL: h.BaseURL}, Link: link})
+	if err != nil {
+		h.Logger.Error("delete link email: html failed", "err", err) // the text version still goes
+	}
+	msg.HTML = html
+	h.send(id, msg)
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"status": "check_your_email"})
+}
+
+// mayDelete is false, with the answer written, while a card subscription renews: it keeps
+// charging on Paystack's side, so it must be cancelled first (from the manage page). The paid
+// time left is lost with the account.
+func (h *Handler) mayDelete(w http.ResponseWriter, r *http.Request, id string) bool {
 	var renewing bool
 	if err := h.Pool.QueryRow(r.Context(), RenewingSQL, id).Scan(&renewing); err != nil {
 		h.Logger.Error("delete account failed", "user_id", id, "err", err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
-		return
+		return false
 	}
 	if renewing {
 		httpx.WriteJSON(w, http.StatusConflict, map[string]string{
 			"error": "cancel your subscription first, so your card isn't charged again; then delete your account"})
+		return false
+	}
+	return true
+}
+
+// Delete handles DELETE /api/account with the token from DeleteLink's email: everything about
+// the user is removed at once (preferences, language pairs, links and matches go with it, by
+// ON DELETE CASCADE). Backups keep it until they expire; the log line says whom to delete
+// again after a restore.
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	id, ok := VerifyDelete(h.Secret, strings.TrimSpace(tok), h.now())
+	if !ok {
+		httpx.WriteJSON(w, http.StatusUnauthorized, errNoAccess)
 		return
 	}
-	if _, err := h.Pool.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, id); err != nil {
+	if !h.mayDelete(w, r, id) {
+		return
+	}
+	tag, err := h.Pool.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, id)
+	if err != nil {
 		h.Logger.Error("delete account failed", "user_id", id, "err", err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}
-	h.Logger.Info("account deleted", "user_id", id)
+	if tag.RowsAffected() == 1 {
+		h.Logger.Info("account deleted", "user_id", id)
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }

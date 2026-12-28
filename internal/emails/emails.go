@@ -73,6 +73,7 @@ type ReminderData struct {
 func Confirm(d ConfirmData) (string, error)   { return render("confirm", d) }
 func Digest(d DigestData) (string, error)     { return render("digest", d) }
 func ManageLink(d LinkData) (string, error)   { return render("manage-link", d) }
+func DeleteLink(d LinkData) (string, error)   { return render("delete-link", d) }
 func Reminder(d ReminderData) (string, error) { return render("reminder", d) }
 
 func render(name string, data any) (string, error) {

@@ -14,6 +14,10 @@ import (
 // ConsentVersion records which wording of the consent text the user agreed to.
 const ConsentVersion = "2026-12-v1"
 
+// maxConfirmLinks is how many confirmation emails one address gets in 24 hours, however many
+// different computers fill in the form.
+const maxConfirmLinks = 4
+
 var ErrInvalidToken = errors.New("invalid or expired token")
 
 type Store struct{ pool *pgxpool.Pool }
@@ -46,14 +50,15 @@ func (s *Store) Create(ctx context.Context, in Request) (string, error) {
 			if status == "active" {
 				return nil
 			}
-			var recent bool
+			var enough bool // one link every 2 minutes, and maxConfirmLinks a day
 			if err := tx.QueryRow(ctx, `
-				SELECT EXISTS (SELECT 1 FROM email_tokens
-				WHERE user_id = $1 AND purpose = 'confirm' AND created_at > now() - interval '2 minutes')`,
-				userID).Scan(&recent); err != nil {
+				SELECT count(*) >= $2 OR coalesce(max(created_at) > now() - interval '2 minutes', false)
+				FROM email_tokens
+				WHERE user_id = $1 AND purpose = 'confirm' AND created_at > now() - interval '24 hours'`,
+				userID, maxConfirmLinks).Scan(&enough); err != nil {
 				return err
 			}
-			if recent {
+			if enough {
 				// Stops anyone using the form to flood an inbox. Nothing changes either,
 				// so the link already sent still confirms exactly what its email listed.
 				return nil

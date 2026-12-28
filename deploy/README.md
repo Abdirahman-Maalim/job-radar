@@ -198,4 +198,14 @@ The server is gone:
    new database doesn't write over the old one's backups.
 3. Merge, then `make k8s-gitops`. When the site works: `make backup-now`.
 
+**Then delete again whoever left after the backup's moment**, or they get emails they stopped. Stop the
+notifier first (`kubectl scale -n job-radar deployment/notifier --replicas=0`). In Grafana, Explore, Loki:
+
+```
+{namespace="job-radar", container="api"} |~ "account deleted|alerts stopped"
+```
+
+For each `user_id` since that moment: `account deleted` means `DELETE FROM users WHERE id = '…'`, `alerts stopped`
+means `UPDATE users SET status = 'unsubscribed', updated_at = now() WHERE id = '…'`. Grafana keeps logs for 14 days.
+
 If R2 is gone too, start with an empty database and load B2's copy, as `restore-b2.sh` does.

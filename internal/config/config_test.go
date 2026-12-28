@@ -13,6 +13,7 @@ func setBaseEnv(t *testing.T) {
 	t.Setenv("PORT", "")
 	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db?sslmode=disable")
 	t.Setenv("UNSUBSCRIBE_SECRET", testSecret)
+	t.Setenv("UNSUBSCRIBE_SECRET_PREVIOUS", "")
 	t.Setenv("TRUSTED_PROXY_HEADER", "")
 	t.Setenv("PUBLIC_BASE_URL", "")
 	t.Setenv("SMTP_ADDR", "")
@@ -103,6 +104,8 @@ func TestProductionRequiresHTTPSBaseURL(t *testing.T) {
 	t.Setenv("SMTP_ADDR", "smtp.example.com:587")
 	t.Setenv("MAIL_FROM", "no-reply@example.com")
 
+	t.Setenv("CONTACT_EMAIL", "hello@example.com")
+	t.Setenv("TRUSTED_PROXY_HEADER", "CF-Connecting-IP")
 	t.Setenv("PUBLIC_BASE_URL", "http://example.com")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error for http base URL in production")
@@ -180,5 +183,40 @@ func TestBillingRejects(t *testing.T) {
 				t.Fatalf("error leaks the key: %v", err)
 			}
 		})
+	}
+}
+
+func TestProductionRequiresContactAndProxyHeader(t *testing.T) {
+	for _, missing := range []string{"CONTACT_EMAIL", "TRUSTED_PROXY_HEADER"} {
+		setBaseEnv(t)
+		t.Setenv("APP_ENV", "production")
+		t.Setenv("DATABASE_URL", "postgres://u:p@h/db?sslmode=verify-full")
+		t.Setenv("SMTP_ADDR", "smtp.example.com:587")
+		t.Setenv("MAIL_FROM", "no-reply@example.com")
+		t.Setenv("PUBLIC_BASE_URL", "https://example.com")
+		t.Setenv("CONTACT_EMAIL", "hello@example.com")
+		t.Setenv("TRUSTED_PROXY_HEADER", "CF-Connecting-IP")
+		if _, err := Load(); err != nil {
+			t.Fatalf("complete settings: %v", err)
+		}
+		t.Setenv(missing, "")
+		if _, err := Load(); err == nil {
+			t.Errorf("no error without %s", missing)
+		}
+	}
+}
+
+func TestPreviousSecret(t *testing.T) {
+	setBaseEnv(t)
+	if c, err := Load(); err != nil || c.PreviousSecret != nil {
+		t.Fatalf("unset: %v %v", c.PreviousSecret, err)
+	}
+	t.Setenv("UNSUBSCRIBE_SECRET_PREVIOUS", "too-short")
+	if _, err := Load(); err == nil {
+		t.Error("a weak previous secret was accepted")
+	}
+	t.Setenv("UNSUBSCRIBE_SECRET_PREVIOUS", strings.Repeat("ab", 32))
+	if c, err := Load(); err != nil || len(c.PreviousSecret) != 32 {
+		t.Errorf("valid: %v", err)
 	}
 }

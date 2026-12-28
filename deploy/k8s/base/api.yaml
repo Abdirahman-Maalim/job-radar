@@ -32,6 +32,9 @@ spec:
             - name: UNSUBSCRIBE_SECRET
               valueFrom:
                 secretKeyRef: { name: app-secrets, key: UNSUBSCRIBE_SECRET }
+            - name: UNSUBSCRIBE_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: UNSUBSCRIBE_SECRET_PREVIOUS, optional: true }
             - name: SMTP_USERNAME
               valueFrom:
                 secretKeyRef: { name: app-secrets, key: SMTP_USERNAME }

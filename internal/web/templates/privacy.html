@@ -1,9 +1,9 @@
 {{define "main"}}
 <section class="page"><div class="wrap narrow"><article class="card prose">
   <h1>Privacy notice</h1>
-  <p>{{.Site.Name}} emails translators and interpreters the jobs that match them. This page says what
-     we keep, why, and for how long. In short: only what's needed to send you alerts, and you can delete it
-     any time.</p>
+  <p>{{.Site.Name}} emails language professionals the jobs that match them. This page says what
+     we keep, why, and for how long. In short: only what's needed to send you alerts, because you asked
+     for them, and you can delete it any time.</p>
 
   <h2>What we keep</h2>
   <ul>
@@ -14,6 +14,9 @@
     <li><strong>Payments</strong>, if you upgrade: date, amount, plan, and the country of your card or
         mobile wallet. No card numbers: Paystack handles the payment, and we never see your card.
         We keep payment records for tax, without your name or email.</li>
+    <li><strong>Technical logs</strong>, to keep the site working. They hold an internal number for your
+        account, never your name or email. Your internet address is used for a few minutes to stop
+        abuse, and we don't store it.</li>
   </ul>
 
   <h2>What we don't do</h2>
@@ -26,17 +29,22 @@
   <ul>
     <li>Sign-ups that are never confirmed are deleted after 7 days.</li>
     <li>After you unsubscribe, your details are deleted after 30 days.</li>
-    <li>"Delete my account" removes them at once.</li>
+    <li>"Delete my account" removes them from the live site at once.</li>
+    <li>Backups keep a copy for up to 35 days, then it's gone. If we ever have to restore a backup, we delete
+        you from it again.</li>
   </ul>
 
   <h2>Who helps us</h2>
   <ul>
     <li><strong>Paystack</strong> processes payments.</li>
     <li>An email delivery service sends our emails.</li>
+    <li><strong>Cloudflare</strong> and <strong>Backblaze</strong> store our backups, encrypted.</li>
+    <li><strong>Grafana Labs</strong> stores our technical logs.</li>
   </ul>
 
   <h2>Your choices</h2>
-  <p>Every email has links to change your alerts, unsubscribe, or delete your account.
+  <p>Every email has links to see and change your details, unsubscribe, or ask for the link that deletes your account. You can
+  also ask us for a copy, and complain to your country's data protection authority.
   {{if .Site.ContactEmail}}For anything else, write to <a href="mailto:{{.Site.ContactEmail}}">{{.Site.ContactEmail}}</a>.{{else}}For anything else, reply to any of our emails.{{end}}</p>
 </article></div></section>
 {{end}}

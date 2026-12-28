@@ -128,7 +128,7 @@ func confirmationSummary(in Request) (pairs, services []string) {
 func ConfirmationBody(in Request, link string) string {
 	pairs, services := confirmationSummary(in)
 	var b strings.Builder
-	b.WriteString("Please confirm your job alerts by opening this link within 24 hours:\n\n")
+	b.WriteString("Please open this link within 24 hours and press the button there to confirm your job alerts:\n\n")
 	b.WriteString(link + "\n\n")
 	b.WriteString("You asked for alerts for:\n")
 	b.WriteString("  Language pairs: " + strings.Join(pairs, ", ") + "\n")
