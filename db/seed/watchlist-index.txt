@@ -1,0 +1,116 @@
+# Third list, 2026-12-27: companies in Nimdzi's 2026 interpreting index and others that hire
+# interpreters and translators and are not on the first two lists. "Name | website"; the website
+# is optional. Lines with a board address were found through one of their own job pages.
+Liberty Language Services | https://apply.workable.com/liberty-language-services
+Language Empire | https://apply.workable.com/empire-group-1
+BIG Language Solutions | biglanguage.com
+Multilingual Technologies
+Trustpoint.one | trustpoint.one
+PGLS | pgls.com
+Translationz | translationz.com.au
+MCIS Language Solutions | mcislanguages.com
+Atlas Language Services
+3 Bridges Sign Language Services
+Global Wordsmiths | globalwordsmiths.com
+Stamford Language and Communication
+Langpros
+Lingohaus
+Cesco Linguistic Services | cescols.com
+JR Language Translation Services | jrlanguage.com
+Zaum Korn Translations
+Presence Translate and Interact
+Cintra Language Services | cintra.org.uk
+Congrestolken
+Dualia
+Evantia
+Expression Australia | expression.com.au
+Geneva Worldwide | genevaworldwide.com
+Sign Language Resources
+Simul International | simul.co.jp
+Challenge Partners
+Capitol Language Services
+Language Doctors
+Phoenix Language Services
+Global Language System
+JTG | jtg-inc.com
+CSOFT International | csoftintl.com
+Pham Bell Global Language Services
+Hanson and Co Interpreting
+Organica Interpreting
+LanguagePath Solutions
+Telelingua
+Tradas
+Lylo
+U.S. Translation Company
+LinguaLinx | lingualinx.com
+Accredited Language Services | accreditedlanguage.com
+Lazar Translating and Interpreting | lazar.com
+CommGap International Language Services | commgap.com
+Universal Language Service
+Global Arena Holding
+Corporate Translation Services
+Morningside Translations
+Idea Translations
+Bromberg and Associates
+Ulatus
+Language Scientific | languagescientific.com
+Transfluent
+OneHourTranslation
+Homeland Language Services
+Worldwide Speech
+Certified Interpreters Group
+Voiance
+InDemand Interpreting
+Martti
+UpHealth
+Carolina Interpreters
+Mid Atlantic Interpreting Group
+Vancro Integrated Interpreting
+Interpreting Services International
+Compass Languages
+Barinas Translation Consultants
+Access Interpreting
+Sign Language USA
+ASL Services Global
+Gallaudet Interpreting Service
+Terptree
+Clarion Interpreting
+Action Deafness
+Royal National Institute for Deaf People | rnid.org.uk
+Refugee Council | refugeecouncil.org.uk
+International Rescue Committee | rescue.org
+Translators without Borders | translatorswithoutborders.org
+Médecins Sans Frontières | msf.org
+Surge AI | surgehq.ai
+DataAnnotation
+OneForma | oneforma.com
+Handshake AI
+Snorkel AI | snorkel.ai
+Encord | encord.com
+Defined Crowd
+Sigma AI | sigma.ai
+Datavio
+Argos Data
+Speechify | speechify.com
+AssemblyAI | assemblyai.com
+Deepgram | deepgram.com
+Otter.ai | otter.ai
+Sonix | sonix.ai
+Scribie | scribie.com
+Ditto Transcripts | dittotranscripts.com
+Verbalink
+Epiq | epiqglobal.com
+Veritext | veritext.com
+Netflix | netflix.com
+Crunchyroll | crunchyroll.com
+WEBTOON | webtoon.com
+Tapas
+Papercup
+EC Language Centres
+iTalki | italki.com
+Mango Languages | mangolanguages.com
+Rosetta Stone | rosettastone.com
+Memrise | memrise.com
+Busuu | busuu.com
+Lingoda | lingoda.com
+Cambly | cambly.com

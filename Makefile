@@ -25,7 +25,7 @@ K8S_VERSION  := 1.37.4
 K8S_SCHEMAS  := https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936
 CRD_SCHEMAS  := https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62
 
-.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test k8s-barman-cloud k8s-seal-backups backup-now restore-test-r2 restore-test-b2 tools sec vuln lint secrets payments-csv
+.PHONY: web web-check run test test-integration build fmt vet db-net db-up db-down db-logs db-reset db-migrate db-status db-roles notify db-seed discover discover-links discover-retry discover-boards scan db-setup db-psql mail-up mail-down reclassify match up down images image-scan config-scan k8s-operators k8s-images k8s-seal k8s-local k8s-argocd k8s-gitops k8s-argocd-open k8s-release k8s-seed k8s-open k8s-check k8s-netcheck k8s-seal-monitoring k8s-monitoring grafana grafana-test k8s-barman-cloud k8s-seal-backups backup-now restore-test-r2 restore-test-b2 tools sec vuln lint secrets payments-csv
 
 db-migrate:
 	go run ./cmd/migrate up
@@ -81,6 +81,21 @@ discover-retry:
 	@mv $(DISCOVER_DIR)/retry-next.txt $(DISCOVER_DIR)/retry.txt
 	@grep 'discovery finished' $(DISCOVER_DIR)/discover-retry.log
 	@echo "Review $(DISCOVER_DIR)/discovered-retry.sql; still unchecked: $(DISCOVER_DIR)/retry.txt"
+
+# Reads the job titles of about 34,000 boards and keeps the companies with language jobs, in
+# found.sql. Takes a few hours and about 2 GB; stop it at any time and run it again to go on.
+# The lists: "StoreSignal ATS job boards directory" (CC BY 4.0) and public-ats-job-feeds (MIT).
+SWEEP_DIR := .cache/sweep
+BOARDS_CSV  := https://raw.githubusercontent.com/storesignalhq/ats-job-boards/a20afe04faf38f3535d00067e5aa419fd7e11e2c/boards.csv
+BOARDS_JSON := https://raw.githubusercontent.com/jayraj0975/public-ats-job-feeds/347fc782e10d5ccdd43aca996d1a13c2d9eaf608/data/seed_slugs.json
+discover-boards:
+	@mkdir -p $(SWEEP_DIR)
+	@test -s $(SWEEP_DIR)/boards.csv || curl -fsSL -o $(SWEEP_DIR)/boards.csv $(BOARDS_CSV)
+	@test -s $(SWEEP_DIR)/boards.json || curl -fsSL -o $(SWEEP_DIR)/boards.json $(BOARDS_JSON)
+	@cd $(SWEEP_DIR) && printf '%s\n' \
+		"7cc30c064cbf83ef752ecfeda45f3f3805f29b7f0fe0b1d128e9c88fd9516909  boards.csv" \
+		"e0362c4670a7d41e2a19bf8ad126aa57161a09b7d49998164f2e70823cc02d1c  boards.json" | sha256sum -c --quiet -
+	@go run ./cmd/discover -sweep $(SWEEP_DIR) -rate 1 2>> $(SWEEP_DIR)/sweep.log
 
 scan:
 	go run ./cmd/scanner -once
