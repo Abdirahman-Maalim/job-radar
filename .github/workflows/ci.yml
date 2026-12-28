@@ -273,6 +273,35 @@ jobs:
       - name: Check the manifests against the Kubernetes schemas
         run: make k8s-check
 
+  # The runner is a fresh Ubuntu server that is thrown away afterwards: secure it for real.
+  server:
+    name: Server security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: A user with an SSH key
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh && chmod go-w ~
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/ci
+          cat ~/.ssh/ci.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+
+      - name: Secure it
+        run: make server-harden && make server-keep
+
+      - name: A second run changes nothing
+        run: make server-harden | tee second.log && grep -q 'changed=0 ' second.log
+
+      - name: Keys work, passwords don't, the firewall is on
+        run: |
+          address=$(hostname -I | cut -d' ' -f1)
+          ssh -i ~/.ssh/ci -o StrictHostKeyChecking=accept-new "$USER@$address" true
+          ssh -o PreferredAuthentications=none "$USER@$address" 2>&1 | grep -F '(publickey)'
+          sudo nft list chain inet job_radar incoming
+
   # Only on main, and only when every other job passed. The only job that may write
   # packages; pull requests never run it.
   publish:

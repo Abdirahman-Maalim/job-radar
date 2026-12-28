@@ -1,0 +1,4 @@
+// Managed by Ansible. Which updates: Ubuntu's own list in 50unattended-upgrades (security only).
+Unattended-Upgrade::Automatic-Reboot "{{ hardening_reboot_for_updates | bool | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ hardening_reboot_time }}";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";

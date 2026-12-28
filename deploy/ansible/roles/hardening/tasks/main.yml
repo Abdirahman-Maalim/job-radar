@@ -1,0 +1,150 @@
+- name: Ubuntu 24.04 or newer
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] is version('24.04', '>=')
+    fail_msg: "Made for Ubuntu 24.04"
+
+- name: SSH stays reachable
+  ansible.builtin.assert:
+    that: 22 in hardening_open_tcp_ports
+    fail_msg: "Port 22 must stay in hardening_open_tcp_ports, or nobody can sign in"
+
+- name: The admin user's home
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ hardening_admin }}"
+
+- name: The admin user's SSH keys
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts['getent_passwd'][hardening_admin][4] }}/.ssh/authorized_keys"
+  register: admin_keys
+  failed_when: false
+
+- name: There is a key before passwords stop working
+  ansible.builtin.assert:
+    that:
+      - hardening_admin != 'root'
+      - (admin_keys.content | default('') | b64decode) is search('(?m)^[^#\n]*(ssh-ed25519|ssh-rsa|ecdsa-sha2-|sk-)')
+    fail_msg: "{{ hardening_admin }} needs an SSH key in ~/.ssh/authorized_keys. Nothing was changed."
+
+- name: Packages
+  ansible.builtin.apt:
+    name: [nftables, unattended-upgrades]
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+- name: Automatic security updates
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/apt/apt.conf.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [20auto-upgrades, 52job-radar]
+
+- name: The timers that install them
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [apt-daily.timer, apt-daily-upgrade.timer]
+
+- name: Kernel settings
+  ansible.builtin.template:
+    src: sysctl.conf.j2
+    dest: /etc/sysctl.d/90-job-radar.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: apply kernel settings
+
+- name: The way back
+  ansible.builtin.template:
+    src: server-undo.j2
+    dest: /usr/local/sbin/server-undo
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Settings directory
+  ansible.builtin.file:
+    path: /etc/job-radar
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Firewall service
+  ansible.builtin.template:
+    src: job-radar-firewall.service.j2
+    dest: /etc/systemd/system/job-radar-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Firewall rules
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: /etc/job-radar/firewall.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  register: firewall_file
+
+# Files in this directory win over sshd_config, and the first one wins: 00 comes before the
+# cloud image's own 50-cloud-init.conf.
+- name: SSH settings
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-job-radar.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: sshd -t -f %s
+  register: ssh_file
+
+- name: Is the firewall on?
+  ansible.builtin.command: nft list table inet job_radar
+  register: firewall_table
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Turn the SSH and firewall rules on
+  ansible.builtin.include_tasks: apply.yml
+  when: not ansible_check_mode and (firewall_file is changed or ssh_file is changed or firewall_table.rc != 0)
+
+- name: Apply the kernel settings before checking
+  ansible.builtin.meta: flush_handlers
+
+- name: What SSH really uses
+  ansible.builtin.command: sshd -T
+  register: sshd_effective
+  changed_when: false
+  check_mode: false
+
+- name: SSH takes keys only
+  ansible.builtin.assert:
+    that:
+      - "'passwordauthentication no' in sshd_effective.stdout_lines"
+      - "'kbdinteractiveauthentication no' in sshd_effective.stdout_lines"
+      - "'permitrootlogin no' in sshd_effective.stdout_lines"
+    fail_msg: "Another file in /etc/ssh changes these settings"
+  when: not ansible_check_mode
+
+- name: Is a countdown running?
+  ansible.builtin.command: systemctl is-active server-undo.timer
+  register: undo_timer
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: What to do now
+  ansible.builtin.debug:
+    msg:
+      - "The SSH and firewall rules undo themselves in {{ hardening_undo_after }}."
+      - "Sign in from another window. If that works: make server-keep"
+  when: undo_timer.stdout == 'active'

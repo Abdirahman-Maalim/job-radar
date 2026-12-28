@@ -1,0 +1,4 @@
+# -e: skip settings this kernel doesn't have, such as IPv6's when it's off.
+- name: apply kernel settings
+  ansible.builtin.command: sysctl -e -p /etc/sysctl.d/90-job-radar.conf
+  changed_when: true

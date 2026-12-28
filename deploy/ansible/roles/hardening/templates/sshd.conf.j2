@@ -1,0 +1,15 @@
+# Managed by Ansible.
+AllowUsers {{ hardening_admin }}
+PermitRootLogin no
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+MaxAuthTries 4
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+AllowAgentForwarding {{ hardening_ssh_agent_forwarding | bool | ternary('yes', 'no') }}
+# "local": tunnels to this server's own ports (kubectl, the dashboards), but none back out of it.
+AllowTcpForwarding local
