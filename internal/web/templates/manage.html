@@ -16,7 +16,7 @@
     </form>
     <div class="notice" id="link-sent" hidden role="status" tabindex="-1">
       <h3>Check your email</h3>
-      <p>If that address has job alerts, a link is on its way. Nothing arrived? Check your spam folder, or try again in 5 minutes.</p>
+      <p>If that address has job alerts, a link is on its way. Nothing arrived? Check your spam folder, or try again in 5 minutes. We send at most 5 links a day.</p>
     </div>
   </div>
 
@@ -82,21 +82,19 @@
       <hr>
       <p>Delete everything we hold about you: your email, name, preferences and the jobs we sent you. This can't be undone.</p>
       <p class="err err-form" id="delete-error" role="alert"></p>
-      <button type="button" class="btn btn-outline btn-danger" id="delete">Delete my data</button>
+      <button type="button" class="btn btn-outline btn-danger" id="delete">Delete my account</button>
       <!-- A second, explicit button instead of a browser pop-up. -->
       <div id="delete-confirm" hidden>
-        <p><strong>Delete all your data now?</strong></p>
+        <p><strong>We'll email you a link to confirm.</strong> Nothing is deleted until you open it.</p>
         <div class="row">
-          <button type="button" class="btn btn-danger" id="delete-yes">Yes, delete everything</button>
+          <button type="button" class="btn btn-danger" id="delete-yes">Email me the link</button>
           <button type="button" class="btn btn-outline" id="delete-no">Keep my account</button>
         </div>
       </div>
-    </div>
-
-    <div class="card" id="deleted" hidden role="status" tabindex="-1">
-      <h1>Your data is deleted</h1>
-      <p>We've removed everything about you. You won't get any more emails from {{.Site.Name}}.</p>
-      <a class="btn btn-outline" href="/">Back to the home page</a>
+      <div class="notice" id="delete-sent" hidden role="status" tabindex="-1">
+        <h3>Check your email</h3>
+        <p>Open the link in it within an hour to delete your account.</p>
+      </div>
     </div>
   </div>
 

@@ -84,7 +84,7 @@ func run(logger *slog.Logger) error {
 			return manage.Sign(cfg.UnsubscribeSecret, userID, time.Now().Add(manage.RequestLinkTTL))
 		},
 	}
-	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Logger: logger}
+	unsubHandler := &unsub.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, PreviousSecret: cfg.PreviousSecret, Logger: logger}
 	manageHandler := &manage.Handler{Pool: pool, Secret: cfg.UnsubscribeSecret, Mailer: signupHandler.Mailer,
 		BaseURL: cfg.Mail.PublicBaseURL, SiteName: cfg.SiteName, Logger: logger}
 	if cfg.Billing != nil {
@@ -124,6 +124,7 @@ func run(logger *slog.Logger) error {
 	mux.Handle("GET /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Get)))
 	mux.Handle("PUT /api/preferences", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Update)))
 	mux.Handle("PUT /api/alerts", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Alerts)))
+	mux.Handle("POST /api/account/delete-link", signupLimiter.Middleware(http.HandlerFunc(manageHandler.DeleteLink)))
 	mux.Handle("DELETE /api/account", tokenLimiter.Middleware(http.HandlerFunc(manageHandler.Delete)))
 
 	// Paid plan. Without Paystack settings these answer 503, so the site still works.

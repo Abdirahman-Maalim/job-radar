@@ -56,6 +56,8 @@ As for the website, with `deployment/notifier`. Matches wait in the database and
 `kubectl logs -n job-radar deployment/api --since=1h | grep -E 'checkout|paystack|subscription'` shows which:
 
 - **refund it in Paystack** or **cancel it in Paystack:** find the reference in Paystack's dashboard and do so. The person deleted their account.
+- **refund or dispute; the paid plan stays for now:** a dispute was opened, only part was refunded, or a refund failed. Answer disputes in Paystack quickly: they have a deadline.
+- **payment returned to the customer:** their paid time has ended here (`plan_ended`). If a card subscription still renews, cancel it in Paystack.
 - **recorded but not granted**, **not granted:** compare the payment in Paystack with our prices and plan codes, then refund it or grant the plan.
 - **paystack webhook failed:** usually the database. Paystack sends the message again by itself; check that it got through.
 - **checkout: paystack failed:** Paystack was unreachable, or our key or plan codes are wrong. Nobody was charged.

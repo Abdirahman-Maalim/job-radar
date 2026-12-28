@@ -2,21 +2,29 @@
 -- after the migrations (the grants name tables) and after the roles exist.
 \set ON_ERROR_STOP on
 
+-- All or nothing, so running programs never see a moment without their rights.
+BEGIN;
+
 REVOKE ALL ON DATABASE jobradar FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT CONNECT ON DATABASE jobradar TO jobradar_app, jobradar_scanner, jobradar_matcher, jobradar_notifier, jobradar_backup;
 GRANT USAGE ON SCHEMA public TO jobradar_app, jobradar_scanner, jobradar_matcher, jobradar_notifier;
 
 -- ---------------------------------------------------------------------------
--- API. Row access only: no CREATE, DROP, ALTER or TRUNCATE.
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO jobradar_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE jobradar IN SCHEMA public
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO jobradar_app;
-
--- The app must never touch migration history.
-SELECT 'REVOKE ALL ON TABLE public.goose_db_version FROM jobradar_app'
-WHERE to_regclass('public.goose_db_version') IS NOT NULL
-\gexec
+-- API: the only program the internet reaches. It can't change jobs (their links go out in
+-- every email) or companies, and it can't change or delete a payment once recorded.
+-- First everything is taken away: earlier versions could write to every table, new ones too.
+ALTER DEFAULT PRIVILEGES FOR ROLE jobradar IN SCHEMA public REVOKE ALL ON TABLES FROM jobradar_app;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM jobradar_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, email_tokens TO jobradar_app;
+GRANT SELECT, INSERT, DELETE ON user_preferences, user_language_pairs, webhook_events TO jobradar_app;
+GRANT SELECT, INSERT, UPDATE ON subscriptions TO jobradar_app;
+-- The two columns say whether a payment is already there; amounts and people stay unreadable.
+GRANT INSERT, SELECT (provider, reference) ON payments TO jobradar_app;
+-- The public job pages, and deleting old matches.
+GRANT SELECT (id, title, company_name, location, work_mode, url, service_types, languages, posted_at,
+              first_seen_at, closed_at, source) ON jobs TO jobradar_app;
+GRANT SELECT, DELETE ON job_matches TO jobradar_app;
 
 -- ---------------------------------------------------------------------------
 -- Scanner: it handles untrusted internet content, so it gets only what scanning
@@ -49,3 +57,5 @@ GRANT SELECT, UPDATE (sent_at) ON job_matches TO jobradar_notifier;
 -- The renewal reminder skips people whose card renews by itself.
 GRANT SELECT (user_id, paid_until, provider, provider_sub_code, status, cancel_at_period_end)
       ON subscriptions TO jobradar_notifier;
+
+COMMIT;

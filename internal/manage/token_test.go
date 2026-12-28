@@ -36,6 +36,7 @@ func TestVerifyRejects(t *testing.T) {
 		"too far in the future": Sign(secret, userID, now.Add(90*24*time.Hour)),
 		// An unsubscribe link must never open someone's settings.
 		"unsubscribe token": unsub.Sign(secret, userID),
+		"delete token":      SignDelete(secret, userID, now.Add(time.Hour)),
 		"not a uuid":        "abc." + parts[1] + "." + parts[2],
 		"bad base64":        userID + "." + parts[1] + ".!!!",
 		"extra part":        good + ".x",
@@ -44,5 +45,17 @@ func TestVerifyRejects(t *testing.T) {
 		if _, ok := Verify(secret, tok, now); ok {
 			t.Errorf("%s: verified", name)
 		}
+	}
+}
+
+func TestOnlyADeleteTokenDeletes(t *testing.T) {
+	if id, ok := VerifyDelete(secret, SignDelete(secret, userID, now.Add(DeleteLinkTTL)), now); !ok || id != userID {
+		t.Fatal("a fresh delete token did not verify")
+	}
+	if _, ok := VerifyDelete(secret, SignDelete(secret, userID, now), now.Add(time.Second)); ok {
+		t.Error("an expired delete token verified")
+	}
+	if _, ok := VerifyDelete(secret, Sign(secret, userID, now.Add(time.Hour)), now); ok {
+		t.Error("a settings token must not delete an account")
 	}
 }

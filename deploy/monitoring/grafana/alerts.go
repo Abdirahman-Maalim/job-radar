@@ -76,7 +76,7 @@ var groups = []group{
 			Source: logs,
 			Query: `sum by (cluster) (count_over_time({namespace="job-radar", container="api", level="error"} ` +
 				`|~ "checkout: |manage subscription: |paystack webhook" [15m]))`,
-			Summary: "Someone couldn't pay, or paid and didn't get the paid plan. The log says which.",
+			Summary: "Someone couldn't pay, paid and didn't get the paid plan, or wants the money back. The log says which.",
 		},
 		{
 			ID: "payment-signatures", Title: "Payment messages are refused", Urgent: true, For: "0s",

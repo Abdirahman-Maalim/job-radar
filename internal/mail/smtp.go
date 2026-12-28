@@ -49,7 +49,17 @@ type SMTP struct {
 	RequireTLS bool // true outside development: refuse to send unencrypted
 }
 
+// Send delivers one email. Mail servers often repeat the address in their answer, and
+// errors end up in logs, so it is taken out.
 func (m SMTP) Send(ctx context.Context, msg Message) error {
+	err := m.send(ctx, msg)
+	if err != nil && msg.To != "" && strings.Contains(strings.ToLower(err.Error()), strings.ToLower(msg.To)) {
+		return errors.New(regexp.MustCompile("(?i)"+regexp.QuoteMeta(msg.To)).ReplaceAllString(err.Error(), "(recipient)"))
+	}
+	return err
+}
+
+func (m SMTP) send(ctx context.Context, msg Message) error {
 	data, err := m.compose(msg)
 	if err != nil {
 		return err

@@ -67,6 +67,7 @@ var pages = map[string]page{
 	"/unsubscribe":  {"unsubscribe", "Unsubscribe", "unsubscribe.js", false},
 	"/privacy":      {"privacy", "Privacy", "", true},
 	"/manage":       {"manage", "My alerts", "manage.js", false},
+	"/delete":       {"delete", "Delete your account", "delete.js", false},
 	"/billing/done": {"billing-done", "Thank you", "billing-done.js", false},
 }
 

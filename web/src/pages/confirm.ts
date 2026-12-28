@@ -4,15 +4,32 @@ import { MOBILE_MONEY_COUNTRIES, type ConfirmResponse, type Preferences } from "
 import { offerUpgrade } from "../lib/upgrade";
 
 const status = document.getElementById("confirm-status");
-if (status) void confirm(status);
+const button = document.getElementById("confirm") as HTMLButtonElement | null;
+if (status && button) setUp(status, button);
 
-async function confirm(status: HTMLElement): Promise<void> {
+function setUp(status: HTMLElement, button: HTMLButtonElement): void {
   const token = takeHashToken();
   if (!token) {
+    button.hidden = true;
     show(status, "This link is incomplete", "Open the link from your email again, or sign up again on the home page.");
     return;
   }
+  button.disabled = false;
+  button.addEventListener("click", () => void confirm(status, button, token));
+}
+
+async function confirm(status: HTMLElement, button: HTMLButtonElement, token: string): Promise<void> {
+  const errorBox = document.getElementById("confirm-error")!;
+  errorBox.textContent = "";
+  button.disabled = true;
   const res = await api<ConfirmResponse>("POST", "/api/confirm", { token });
+  if (!res.ok && res.status !== 400) {
+    // Our side or their connection: the link still works, so they can try again.
+    errorBox.textContent = res.error.error ?? "Something went wrong. Please try again.";
+    button.disabled = false;
+    return;
+  }
+  button.hidden = true;
   if (!res.ok) {
     show(status, "This link has expired or was already used", "If your alerts are already on, you're all set. Otherwise sign up again on the home page.");
     return;

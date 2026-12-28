@@ -19,11 +19,11 @@ These rules apply to every change. A PR that breaks one needs a written reason.
 
 ## Data and privacy
 - Collect only the 10 fields the form needs. No phone, address, DOB or CV.
-- Database user for the app has no superuser or DDL rights in production.
+- Each program has its own database user with only the rights it needs (`db/grants.sql`). A new table gives none until a grant is added there.
 - Unsubscribe and "delete my data" always work, without logging in.
 
 ## Secrets
-- No secrets in Git, ever. Local: .env (git-ignored). Kubernetes: Sealed Secrets/SOPS.
+- No secrets in Git, ever. Local: .env (git-ignored). Kubernetes: Sealed Secrets.
 - Rotate any secret that touched a commit, a log, or a chat.
 
 ## Dependencies and supply chain
@@ -32,10 +32,10 @@ These rules apply to every change. A PR that breaks one needs a written reason.
 - Dependabot keeps Go modules, GitHub Actions and base images updated.
 - CI pins tool versions and GitHub Actions by commit SHA.
 
-## Containers and Kubernetes (later steps)
+## Containers and Kubernetes
 - Distroless or scratch images, non-root user, read-only root filesystem, no shell.
 - Pod Security "restricted", NetworkPolicies (deny by default), resource limits on every pod.
-- Images scanned (Trivy) and signed (cosign) in CI; only signed images deploy.
+- Images are scanned (Trivy) and signed (GitHub attestations) in CI, and deployed by exact digest. The cluster doesn't check the signature.
 
 ## Servers
 - SSH keys only, no root login, firewall default deny, automatic security updates (Ansible role `hardening`).

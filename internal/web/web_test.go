@@ -23,7 +23,7 @@ func testFS(t *testing.T, skip string) fs.FS {
 		b, _ := fs.ReadFile(files, name)
 		m[name] = &fstest.MapFile{Data: b}
 	}
-	for _, name := range []string{"site.css", "icon.svg", "logo.svg", "home.js", "confirm.js", "unsubscribe.js", "manage.js", "billing-done.js"} {
+	for _, name := range []string{"site.css", "icon.svg", "logo.svg", "home.js", "confirm.js", "unsubscribe.js", "delete.js", "manage.js", "billing-done.js"} {
 		if name != skip {
 			m["assets/"+name] = &fstest.MapFile{Data: []byte("/* " + name + " */")}
 		}
@@ -63,6 +63,7 @@ func TestPagesRender(t *testing.T) {
 		"/unsubscribe":  `/assets/unsubscribe.js`,
 		"/privacy":      `Privacy notice`,
 		"/manage":       `/assets/manage.js`,
+		"/delete":       `/assets/delete.js`,
 		"/billing/done": `Thank you!`,
 	} {
 		rec := get(mux, path)

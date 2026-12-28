@@ -1,0 +1,6 @@
+{{define "delete-link"}}{{template "top" .}}
+<h1 style="margin:0 0 12px;font-size:24px;">Delete your account?</h1>
+<p style="margin:0;">Someone, probably you, asked to delete your account. This link opens a page where you confirm it. It works for one hour.</p>
+{{template "button" (btn .Link "Delete my account")}}
+<p style="margin:0;color:#555;font-size:14px;">If it wasn't you, ignore this email and nothing is deleted. Someone may have an email of yours with a settings link: those stop working after 7 days.</p>
+{{template "bottom" .}}{{end}}

@@ -164,3 +164,23 @@ func TestConfirmReturnsASettingsToken(t *testing.T) {
 		t.Fatalf("second confirm: %d %v", code, out)
 	}
 }
+
+func TestConfirmationEmailsPerDayAreLimited(t *testing.T) {
+	owner, app := testPools(t)
+	store := NewStore(app)
+	email := testEmail(t, owner)
+	sent := 0
+	for range 10 { // someone keeps filling in the form, always after the 2 minutes
+		raw, err := store.Create(context.Background(), request(t, email, LanguagePair{"en", "so"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if raw != "" {
+			sent++
+		}
+		ageTokens(t, owner, email)
+	}
+	if sent != maxConfirmLinks {
+		t.Errorf("%d emails, want %d", sent, maxConfirmLinks)
+	}
+}

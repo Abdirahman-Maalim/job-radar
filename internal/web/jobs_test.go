@@ -115,7 +115,7 @@ func TestAFailedRebuildKeepsTheOldPages(t *testing.T) {
 
 func TestPagesFromEmailLinksStayOutOfSearch(t *testing.T) {
 	mux := serve(t, Site{Name: "TJ", BaseURL: "https://jobs.example"})
-	for path, indexed := range map[string]bool{"/": true, "/privacy": true, "/manage": false, "/confirm": false, "/unsubscribe": false, "/billing/done": false} {
+	for path, indexed := range map[string]bool{"/": true, "/privacy": true, "/manage": false, "/delete": false, "/confirm": false, "/unsubscribe": false, "/billing/done": false} {
 		body := get(mux, path).Body.String()
 		if strings.Contains(body, `content="noindex"`) == indexed || strings.Contains(body, `rel="canonical"`) != indexed {
 			t.Errorf("%s: in search = %v expected", path, indexed)

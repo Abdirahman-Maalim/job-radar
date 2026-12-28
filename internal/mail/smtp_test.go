@@ -1,10 +1,13 @@
 package mail
 
 import (
+	"bufio"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
+	"net"
 	"net/mail"
 	"strings"
 	"testing"
@@ -128,5 +131,34 @@ func TestSenderNameCantBreakTheHeader(t *testing.T) {
 		if from, err := mail.ParseAddress(m.Header.Get("From")); err != nil || from.Name != name {
 			t.Errorf("%q: from = %v %v", name, from, err)
 		}
+	}
+}
+
+func TestErrorsNeverHoldTheRecipient(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = fmt.Fprint(conn, "220 test\r\n")
+		sc := bufio.NewScanner(conn)
+		for sc.Scan() {
+			if strings.HasPrefix(sc.Text(), "RCPT") {
+				_, _ = fmt.Fprint(conn, "550 5.1.1 <Amina@Example.com>: no such user\r\n")
+			} else {
+				_, _ = fmt.Fprint(conn, "250 ok\r\n")
+			}
+		}
+	}()
+	err = SMTP{Addr: ln.Addr().String(), From: "no-reply@example.com"}.Send(t.Context(),
+		Message{To: "amina@example.com", Subject: "Hi", Body: "Hello"})
+	if err == nil || strings.Contains(strings.ToLower(err.Error()), "amina") || !strings.Contains(err.Error(), "550") {
+		t.Errorf("got %v", err)
 	}
 }

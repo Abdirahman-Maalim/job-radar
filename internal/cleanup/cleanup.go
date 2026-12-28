@@ -27,7 +27,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (Result, error) {
 		// Unsubscribed a month ago: nothing left to use their data for.
 		// ...unless a card subscription would keep charging them: that needs cancelling first.
 		{&r.UnsubscribedUsers, `DELETE FROM users u WHERE status = 'unsubscribed' AND updated_at < now() - interval '30 days'
-		  AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND s.provider_sub_code IS NOT NULL
+		  AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND s.provider = 'paystack' AND (s.provider_sub_code IS NOT NULL OR s.paid_until > now())
 		                  AND s.status IN ('active', 'attention') AND NOT s.cancel_at_period_end)`},
 		{&r.Tokens, `DELETE FROM email_tokens WHERE created_at < now() - interval '7 days'
 		             AND (used_at IS NOT NULL OR expires_at < now())`},

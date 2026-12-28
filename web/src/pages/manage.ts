@@ -25,7 +25,7 @@ async function start(): Promise<void> {
   if (!res.ok) {
     askForLink(
       res.status === 401
-        ? "This link has expired or was already used to delete the account. Enter your email and we'll send a new one."
+        ? "This link has expired, or the account was deleted. Enter your email and we'll send a new one."
         : "We couldn't open your settings just now. Enter your email and we'll send you a fresh link.",
     );
     return;
@@ -177,19 +177,17 @@ function setUpDelete(): void {
   yes.addEventListener("click", async () => {
     errorBox.textContent = "";
     yes.disabled = true;
-    const res = await api("DELETE", "/api/account", undefined, token);
+    const res = await api("POST", "/api/account/delete-link", undefined, token);
     yes.disabled = false;
+    confirmBox.hidden = true;
     if (!res.ok) {
       // 409: a card subscription would keep charging; it must be cancelled first.
       errorBox.textContent = res.error.error ?? "Something went wrong. Please try again.";
-      confirmBox.hidden = true;
       del.hidden = false;
       return;
     }
-    for (const card of Array.from(document.querySelectorAll<HTMLElement>("#settings > .card"))) card.hidden = card.id !== "deleted";
-    const done = el("deleted");
-    done.hidden = false;
-    done.focus();
-    window.scrollTo({ top: 0 });
+    const sent = el("delete-sent");
+    sent.hidden = false;
+    sent.focus();
   });
 }
